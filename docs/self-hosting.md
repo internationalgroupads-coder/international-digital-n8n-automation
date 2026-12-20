@@ -89,7 +89,7 @@ docker compose start n8n
    ```
 2. شغّل حاوية n8n مؤقتة على هذا الـ Volume فقط (نفس إصدار الصورة المثبّت في `docker-compose.yml`، على منفذ مختلف، وبدون Postgres — n8n يستخدم SQLite افتراضيًا عند غياب `DB_TYPE`):
    ```bash
-   docker run --rm -d --name n8n-restore-test -p 127.0.0.1:5679:5678 -v n8n-restore-test:/home/node/.n8n n8nio/n8n:2.50.7
+   docker run --rm -d --name n8n-restore-test -p 127.0.0.1:5679:5678 -v n8n-restore-test:/home/node/.n8n n8nio/n8n:2.50.9
    ```
 3. افتح `http://localhost:5679` وتأكد أن واجهة n8n تفتح وأن قائمة الـ Workflows تظهر كما في النسخة.
 4. امسح حاوية و Volume الاختبار بعدها:

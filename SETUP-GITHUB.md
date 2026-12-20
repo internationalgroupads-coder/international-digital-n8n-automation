@@ -28,7 +28,7 @@
 4. **Public أو Private؟**
    - **Public** — أي حد يشوف الكود (مناسب لو عايزين ننشره كمشروع مفتوح؛ تأكدوا أولًا أنه لا يحتوي أي بيانات عملاء أو أسرار).
    - **Private** — الفريق بس.
-   - ✅ **القرار محسوم:** الريبو **Public** بالفعل — أُنشئ بتاريخ 2026-12-04 باسم المستخدم `ahmedtaha2025` على: https://github.com/ahmedtaha2025/international-digital-n8n-automation
+   - ✅ **القرار محسوم:** الريبو **Public** — الحساب الحالي للوكالة هو `internationalgroupads-coder` على: https://github.com/internationalgroupads-coder/international-digital-n8n-automation (انظر ملاحظة النقل أسفل الملف).
 5. **لا** تعلّم Add a README / .gitignore / license — الملفات موجودة أصلًا في المجلد المحلي.
 6. دوس **Create repository**.
 
@@ -80,7 +80,7 @@
    - **To do** — Workflows مخطط لها ولم تبدأ.
    - **Doing** — قيد التنفيذ/الاختبار.
    - **Done** — مفعّلة وتعمل في الإنتاج.
-3. أضف بطاقة لكل Workflow من التسعة، وحرّكها بين الأعمدة مع التقدم.
+3. أضف بطاقة لكل Workflow (حاليًا 00–14)، وحرّكها بين الأعمدة مع التقدم.
 
 ## 7) رفع المجلد المحلي إلى GitHub (Push)
 
@@ -91,9 +91,9 @@ cd international-digital-n8n-automation
 git init
 git add .
 git status        # تأكد أن .env غير موجود في القائمة — لو ظهر، لا تكمل!
-git commit -m "Initial commit: International Digital n8n automation (9 workflows, docs, docker)"
+git commit -m "Initial commit: International Digital n8n automation (workflows 00-14, docs, docker)"
 git branch -M main
-git remote add origin https://github.com/ahmedtaha2025/international-digital-n8n-automation.git
+git remote add origin https://github.com/internationalgroupads-coder/international-digital-n8n-automation.git
 git push -u origin main
 ```
 
@@ -102,7 +102,7 @@ git push -u origin main
 
 ## 8) التحقق بعد الرفع
 
-- [ ] الريبو ظاهر على github.com/ahmedtaha2025/international-digital-n8n-automation
+- [ ] الريبو ظاهر على github.com/internationalgroupads-coder/international-digital-n8n-automation
 - [ ] ملف `.env` **غير** موجود في الريبو (ابحث عنه في GitHub)
 - [ ] الـ CI الأخضر (Actions → آخر تشغيل ناجح)
 - [ ] Branch protection مفعّلة على `main`
@@ -112,6 +112,8 @@ git push -u origin main
 
 ## ✅ القرارات المحسومة (تم إنشاء الريبو بالفعل)
 
-1. **اسم المستخدم على GitHub:** `ahmedtaha2025`.
-2. **الريبو:** Public — أُنشئ بتاريخ 2026-12-04: https://github.com/ahmedtaha2025/international-digital-n8n-automation
+1. **اسم المستخدم على GitHub (حساب الوكالة الحالي):** `internationalgroupads-coder`.
+2. **الريبو:** Public: https://github.com/internationalgroupads-coder/international-digital-n8n-automation
+
+> **ملاحظة النقل (2026-12-20):** المشروع بدأ على حساب `ahmedtaha2025` (أُنشئ الريبو هناك بتاريخ 2026-12-04، 89 commit + PRs #1–#5). تبيّن أن ذلك الحساب **مقيّد (flagged) منذ 2026-06-26** من GitHub — المحتوى العام مخفي، وGitHub Actions لا يمكن تفعيله، ونقل الملكية مرفوض حرفيًا: "Repository transfers not available for this account". لذلك أُعيد إنشاء المشروع على حساب الوكالة الجديد `internationalgroupads-coder` بنفس المحتوى (التاريخ يبدأ من جديد هنا؛ التاريخ الكامل محفوظ في الريبو القديم ولم يُحذف). طلب إعادة تفعيل الحساب القديم ما زال قيد المراجعة لدى دعم GitHub (تذكرة #5124987).
 3. **إيميل تسجيل الدخول إلى GitHub** — يُستخدم فقط في إنشاء الحساب، ولا يُكتب في الريبو (انظر ملاحظة الخصوصية أعلى الملف).

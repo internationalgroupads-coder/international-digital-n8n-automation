@@ -661,3 +661,30 @@ use** and must not be relied on. The `Social Inbox` tab needs a header row
 and the dedupe nodes never run — same limitation as 13). Untested: the
 Instagram webhook, both polls, dedupe, the draft, and the moderator-team
 email (static validation only).
+
+---
+
+## ملحق 2026-12-20 — طبقة أدوات الذكاء (AI Tools Layer)
+
+> التفاصيل الكاملة والقواعد الملزمة: [`AGENCY-AI-TOOLS.md`](AGENCY-AI-TOOLS.md).
+> القائمة تبقى **25 وكيلًا** — الأدوات طبقة قدرات تحت الأقسام، لا وكلاء جدد.
+
+| القسم | الأداة | الحالة |
+|---|---|---|
+| MARKETING | marketingskills (67K★، MIT) — مهارات منتقاة: إعلانات/SEO/منافسون/CRO | مثبّتة كمهارات وكالة |
+| MARKETING (جودة تصميم) | impeccable (128K★، Apache-2.0) + ui-ux-pro-max (165K★، MIT) | مثبّتة كمهارات وكالة |
+| OPS+FINANCE / التشغيل | n8n-mcp (~23K★، MIT) — بناء وتصحيح Workflows مباشرة | مخطط — بعد استضافة n8n الحية فقط، بمفتاح محلي محدود |
+| KNOWLEDGE / INBOX / LEAD | ذاكرة المساعد + بحثه الاجتماعي/المتصفح الحالي | يعمل — لا حاجة لأدوات ذاكرة/كشط خارجية |
+
+مرفوض صراحة: Agent-Reach (كشط بجلستك المسجلة — خطر تقييد حسابات)، OpenClaw
+(تكرار للمساعد بمخاطر أمان)، MemPalace (تكرار للذاكرة). النجوم العالية ليست
+معيار قبول؛ الأمان والفائدة الفعلية هما المعيار.
+
+**Addendum 2026-12-20 — AI tools layer.** Full detail and binding rules:
+[`AGENCY-AI-TOOLS.md`](AGENCY-AI-TOOLS.md). The roster stays at **25 agents**;
+tools are a capability layer under the departments, not new agents.
+MARKETING ← marketingskills (cherry-picked); design quality ← impeccable +
+ui-ux-pro-max; OPS ← n8n-mcp once n8n is hosted (local, scoped key only);
+KNOWLEDGE/INBOX/LEAD keep using the assistant's own memory and search.
+Explicitly rejected: Agent-Reach (logged-in scraping/ToS risk), OpenClaw
+(duplicates the assistant, security risks), MemPalace (duplicates memory).

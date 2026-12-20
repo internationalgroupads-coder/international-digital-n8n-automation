@@ -41,7 +41,7 @@ generation, logging to Google Sheets, and team notifications.
 | Workflows | 9 JSON files in `workflows/` (01–09), importable into n8n |
 | Docs | Stage guides `docs/01`–`docs/10`, `docs/agency-tools.md`, `docs/04-integrations.md`, audit report, SEO prompts |
 | Notebooks | `Meta_API_Tutorial.ipynb`, `notebooks/Meta_AI_Tutorial_International_Agency.ipynb` (tutorials, fictional data only) |
-| Infra | `docker-compose.yml` (n8n 2.50.7 pinned + Postgres 16 + optional Redis), `.env.example` (placeholders only) |
+| Infra | `docker-compose.yml` (n8n 2.50.9 pinned + Postgres 16 + optional Redis), `.env.example` (placeholders only) |
 | Validation | `scripts/validate-workflows.py` (static JSON / structure checks only — no live run) |
 
 ### 1.2 What this repo does NOT contain
@@ -147,7 +147,7 @@ not yet applied to any live or staging database.
                                        │ webhooks / triggers
                                        ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  n8n 2.50.7 (single instance, docker-compose.yml)                │
+│  n8n 2.50.9 (single instance, docker-compose.yml)                │
 │  • 9 workflows (01–09) — import from workflows/*.json            │
 │  • Webhook triggers, Schedule triggers, Gmail trigger, Forms     │
 │  • OpenAI nodes (drafts only) • IF routing • HTTP (Graph API)    │
@@ -173,7 +173,7 @@ not yet applied to any live or staging database.
 
 | Component | Technology / version | Role | Status |
 |---|---|---|---|
-| n8n | `n8nio/n8n:2.50.7` (pinned in `docker-compose.yml`) | Workflow engine, webhook receiver, AI orchestration | Code-ready; never run on this VM (no Docker) |
+| n8n | `n8nio/n8n:2.50.9` (pinned in `docker-compose.yml`) | Workflow engine, webhook receiver, AI orchestration | Code-ready; never run on this VM (no Docker) |
 | Postgres | `postgres:16-alpine` | n8n execution store; planned app/audit tables (§6) | Defined in Compose; never started here |
 | Redis | `redis:7-alpine`, profile `queue` | Optional queue mode for high volume | Disabled by default; `PLANNED` |
 | Google Sheets | OAuth2 credentials in n8n UI | Lead / log / report store per tenant | `PENDING_CREDENTIAL` (Sheet IDs + OAuth) |
@@ -509,7 +509,7 @@ been demonstrated on staging (§14).
 
 ### 14.3 What "done" looks like (acceptance checklist)
 
-- [ ] Docker host running n8n 2.50.7 + Postgres 16, healthchecks green
+- [ ] Docker host running n8n 2.50.9 + Postgres 16, healthchecks green
 - [ ] All 9 workflows imported, credentials connected, test executions green
 - [ ] Meta verification tests pass for 02 and 09; signature verification implemented (§7.2)
 - [x] `n8n/POSTGRES_SCHEMA.sql` written, RLS verified on throwaway Postgres 16; [ ] applied to a staging DB
@@ -545,7 +545,7 @@ been demonstrated on staging (§14).
 | `ROADMAP.md` | n8n Mastery Map 1–100 checklist |
 | `HOW-TO-USE.md` | Beginner guide (Arabic, step by step) |
 | `TESTING.md` | Test procedures, incl. Meta verification test |
-| `docker-compose.yml` | n8n 2.50.7 + Postgres 16 (+ optional Redis queue profile) |
+| `docker-compose.yml` | n8n 2.50.9 + Postgres 16 (+ optional Redis queue profile) |
 | `.env.example` | Placeholder env vars for both tenants (never commit real `.env`) |
 | `workflows/01`–`09*.json` | The nine workflows (see §5) |
 | `workflows/README.md` | Per-workflow detail: triggers, nodes, setup, tests |

@@ -36,7 +36,7 @@ services:
       retries: 5
 
   n8n:
-    image: n8nio/n8n:2.50.7  # pinned — version verified via `npm view n8n version` (2.50.7); upgrade deliberately, never auto-upgrade in production
+    image: n8nio/n8n:2.50.9  # pinned 2.x — 2.50.9 carries the 2026-12-10 security fixes; workflows were live-tested on 2.50.7 (same 2.50 line — re-verify on the host before go-live). n8n v3 became the default 2026-12-01, so NEVER use latest/stable tags here; upgrade deliberately after a clean Migration Report + staging test, never auto-upgrade in production
     container_name: n8n
     restart: unless-stopped
     depends_on:
