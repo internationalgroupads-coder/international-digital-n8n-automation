@@ -101,6 +101,15 @@
 **الإعداد:** في Meta App: اشترك في Webhooks لصفحة د. منى (Callback URL = `https://<n8n-host>/webhook/dr-mona-messenger`، و Page Access Token للصفحة). ENV: `DRMONA_META_PAGE_ACCESS_TOKEN` ،`DRMONA_META_WEBHOOK_VERIFY_TOKEN` ،`DRMONA_GOOGLE_SHEET_ID` ،`OPENAI_MODEL`. **فصل تام (Tenant Separation):** الـ Workflow ده بيستخدم بيانات د. منى بس — توكن ميتا منفصل، Verify Token منفصل، Google Sheet منفصل مملوك للعيادة، و Google Sheets Credential منفصل باسم "Google Sheets — Dr Mona" — ومبيشاركش أبدًا Sheet الليدز بتاع الوكالة (`GOOGLE_SHEET_LEADS_ID`) ولا توكن الوكالة (`META_PAGE_ACCESS_TOKEN`) ولا Credential الوكالة. فرع التحقق GET (`hub.challenge`) موجود زي Workflow 02 بالظبط، بس بتوكن التحقق الخاص بد. منى.
 **التفعيل يحتاج من المستخدم:** Page Access Token لصفحة د. منى + اشتراك Webhook في Meta App + إنسان من فريق العيادة يرد على صفوف `NEEDS_HUMAN` في Sheets. من غيرهم الـ Workflow ميتفعّلش — ومفيش أي قيمة من دي مخترعة هنا.
 
+## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
+
+**الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
+**الـ Trigger:** Webhook داخلي `POST /webhook/secretary-request` (Header Auth) + جدولة يومية 08:00 بتوقيت القاهرة.
+**العقد (15):** Webhook → Code (تحقق وتطبيع) → IF (طلب صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (محضر؟) → OpenAI (مسودة محضر + إجراءات، أو اقتراح اجتماع/تذكير) → Edit Fields → Google Sheets (تبويب `Secretary Log`، حالة PENDING APPROVAL) → Gmail **مسودة** للمراجعة البشرية. والفرع اليومي: Schedule → Sheets (قراءة `Secretary Actions`) → Code (فلترة المتأخر) → IF → تنبيه إيميل داخلي عند وجود متأخرات فقط.
+**⚠️ بوابة بشرية:** لا إرسال خارجي ولا تأكيد موعد ولا تعديل تقويم داخل الـ Workflow — الإنسان يراجع كل مسودة ويرسلها بنفسه. لا بيانات مرضى: أي محتوى طبي في المدخلات يجعل المخرجات `NEEDS_HUMAN` فقط.
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_SECRETARY_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويبين: `Secretary Log` (type, title, requester_name, requester_email, draft, status, created_at) و`Secretary Actions` (action, owner, due_date, status).
+**الاختبار:** POST تجريبي `{"type":"minutes","title":"اجتماع تجريبي","notes":"..."}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إيميل مُرسل). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-20؛ لم يُستورد على n8n حي بعد.
+
 ---
 
 ## خطوات عامة بعد الاستيراد (لكل Workflow)

@@ -192,8 +192,10 @@
 ## 33) السكرتير — Secretary
 
 - **القسم:** ADMIN أساسًا، بخط تنسيق مع CALENDAR.
-- **الحالة:** **PLANNED** — المواصفات أدناه جاهزة للبناء؛ لا Workflow
-  سكرتير منفذ أو حي بعد.
+- **الحالة:** **READY** — Workflow 25
+  (`workflows/25-secretary-assistant.json`) مبني ومُتحقق ثابتًا وتجريبيًا
+  ببيانات عينة (2026-12-20)؛ التفعيل الحي ينتظر دمج الـ PR وقرار
+  الاستضافة وربط الـ Credentials.
 - **المهمة:** تنظيم المواعيد والتذكيرات وملاحظات الاجتماعات وقوائم
   الإجراءات، بحيث لا يضيع طلب أو موعد أو قرار.
 - **المهام اليومية عند التفعيل:** جمع طلبات الاجتماع؛ اقتراح مواعيد؛
@@ -203,9 +205,11 @@
   أو تسجيل اجتماع مصرح باستخدامه.
 - **المخرجات:** مواعيد مقترحة، مسودة دعوة/تذكير، محضر مختصر، قائمة
   إجراءات بمسؤول وموعد، وتنبيه تعارض.
-- **الأدوات المخططة:** Workflow سكرتير مستقبلي يربط التقويم والبريد
-  والشيت؛ قوالب محاضر وتذكيرات. يُبنى بعد قرار الاستضافة واختباره ببيانات
-  تجريبية أولًا.
+- **الأدوات:** Workflow 25 — Webhook طلبات داخلية
+  (`POST /webhook/secretary-request`) → مسودة محضر/اقتراح اجتماع/تذكير
+  بالذكاء → تسجيل في شيت `Secretary Log` بحالة PENDING APPROVAL → مسودة
+  Gmail للمراجعة (لا تُرسل تلقائيًا أبدًا)؛ وفحص يومي 08:00 لتبويب
+  `Secretary Actions` وتنبيه داخلي بالإجراءات المتأخرة فقط.
 - **مؤشرات الأداء:** نسبة الاجتماعات بلا تعارض، زمن تأكيد الموعد، نسبة
   الإجراءات الموثقة بمسؤول وموعد، والمواعيد الفائتة.
 - **البوابة البشرية:** **لا إرسال خارجي ولا تأكيد موعد ولا تعديل تقويم
@@ -412,8 +416,10 @@ permission to publish, send, or spend without its written human gate.
 ## 33) Secretary
 
 - **Department:** ADMIN primary, dotted line to CALENDAR.
-  **Status: PLANNED** — specification below is ready to build; no Secretary
-  workflow is built or live yet.
+  **Status: READY** — workflow 25 (`workflows/25-secretary-assistant.json`)
+  is built and verified statically + dry-run with sample data (2026-12-20);
+  live activation waits for the PR merge, the hosting decision and
+  credential setup.
 - **Mission:** organize appointments, reminders, meeting notes, and action
   lists so no request, date, or decision is lost.
 - **Daily work when active:** collect meeting requests; propose times;
@@ -423,9 +429,11 @@ permission to publish, send, or spend without its written human gate.
   message, and authorized meeting notes/recording → proposed times,
   invitation/reminder draft, short minutes, action list with owner/date,
   and clash alert.
-- **Planned tools:** a future Secretary workflow linking calendar, email and
-  Sheets; minutes/reminder templates. Build only after the hosting decision
-  and test with dummy data first.
+- **Tools:** workflow 25 — internal request webhook
+  (`POST /webhook/secretary-request`) → AI draft (minutes / meeting proposal /
+  reminder) → `Secretary Log` sheet row (PENDING APPROVAL) → Gmail draft for
+  human review (never auto-sent); plus a daily 08:00 overdue-actions check
+  on the `Secretary Actions` tab with an internal-only alert.
 - **KPIs:** clash-free meeting rate, appointment confirmation time, actions
   documented with owner/date, and missed appointments.
 - **Human gate:** **no external send, appointment confirmation, or another
