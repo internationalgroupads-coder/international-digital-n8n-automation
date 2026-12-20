@@ -1,6 +1,9 @@
 # Agency OS — نظام تشغيل الوكالة (المخطط الكامل)
 
-> **الحالة: مخطط + المرحلة 1 مبنية (2026-12-10) + المرحلة 2 بدأت بـ 14.**
+> **الحالة: مخطط + المرحلة 1 مبنية (2026-12-10) + المرحلة 2 بدأت بـ 14 +
+> ترقية أدوار 2026-12-20 (تعيين 8 أدوار؛ القائمة 33 دورًا).** وصف الوظائف:
+> [`TEAM-ROLES.md`](TEAM-ROLES.md). الاستضافة والتشغيل الحي متوقفان حتى قرار
+> المالك؛ التعيين توثيق وهندسة أدوار وربط أصول موجودة، لا أتمتة حية جديدة.
 > فرع العمل: `feature/agency-os-2026-12-10` — مبني محليًا على `main` المحلي `a750f91`
 > (8 commits — نسخة محلية قديمة؛ `main` البعيد 76 commit بعد دمج PR #4
 > `4f5c012`). **تعذّر الـ Rebase محليًا من هذه الآلة** (الجلب المجهول من GitHub
@@ -31,7 +34,7 @@ Company": 8 أقسام (تسويق، مبيعات، عمليات ومالية، 
 **Agency OS هو نفس الفكرة، مبنية على الواقع:** نفس المستودع، نفس الـ n8n،
 نفس الـ Workflows العشرة الموجودة (00–09) كأساس — لا نعيد بناء ما يعمل،
 ولا نكرر أي Workflow موجود. الفرق الوحيد: بدل 48 وكيلًا دفعة واحدة، نبني
-**25 وكيلًا مسمّى على 3 مراحل** (المرحلة 1: 4 Workflows جديدة، 10–13)،
+**25 وكيلًا مسمّى على 3 مراحل** (المرحلة 1: 4 Workflows جديدة، 10–13)، ثم **8 أدوار معيّنة في 2026-12-20 فأصبحت القائمة 33 دورًا**،
 وكل وكيل له وظيفة ومحفّز ومدخلات ومخرجات وبوابة بشرية مكتوبة باسمه.
 
 ### 2. العمل الحقيقي الذي يخدمه النظام
@@ -49,23 +52,26 @@ Company": 8 أقسام (تسويق، مبيعات، عمليات ومالية، 
 
 | القسم | الـ Workflows الموجودة (00–09) | الجديد في Agency OS |
 |---|---|---|
-| **MARKETING — تسويق** | 04 (إنشاء محتوى + موافقة)، 07 (مركز التسويق اليومي) | **11** (مخطط تقويم محتوى أسبوعي) • المرحلة 2: 15 (قصّاص فيديو)، 16 (باحث زوايا إعلانية) |
-| **SALES — مبيعات** | 08 (مركز الرد التلقائي)، 01 (التقاط ليد + رد) | المرحلة 2: 17 (حاجز مكالمات)، 18 (كاتب عروض) |
-| **OPS + FINANCE — عمليات ومالية** | 03 (تقرير يومي)، 06 (تنبيه عميل جديد) | المرحلة 2: 19 (مذكّر فواتير)، 21 (مراقب مصاريف الأدوات) |
-| **ADMIN — إدارة** | 06 (ترحيب عميل جديد) | المرحلة 2: 20 (كاتب عقود) |
-| **CALENDAR — تقويم** | 03 و07 (مجدولة يوميًا) | المرحلة 2: 22 (حارس تقويم + حاجز وقت تركيز) |
-| **INBOX — بريد** | 05 (رد AI على إيميلات الليدز — مسودات فقط) | **12** (فرز بريد + مسودات) • **13** (مساعد صفحة د. منى — تعليقات + محادثة) • **14** (موجّه البريد الاجتماعي — إنستغرام + يوتيوب → فريق الموديريتور/المبيعات) |
+| **MARKETING — تسويق** | 04 (إنشاء محتوى + موافقة)، 07 (مركز التسويق اليومي) | **11** (مخطط تقويم محتوى أسبوعي) • **المحرر #29** • التخطيط #32 بتنسيق • المرحلة 2: 15 (قصّاص فيديو)، 16 (باحث زوايا إعلانية) |
+| **SALES — مبيعات** | 08 (مركز الرد التلقائي)، 01 (التقاط ليد + رد) | **الوكيل #27** (تأهيل ومتابعة عبر 10) • المرحلة 2: 17 (حاجز مكالمات)، 18 (كاتب عروض) |
+| **OPS + FINANCE — عمليات ومالية** | 03 (تقرير يومي)، 06 (تنبيه عميل جديد) | **المدير #28** • **الأمن السيبراني #31** • المرحلة 2: 19 (مذكّر فواتير)، 21 (مراقب مصاريف الأدوات) |
+| **ADMIN — إدارة** | 06 (ترحيب عميل جديد) | **الموارد البشرية #30** (وظيفة داخل الإدارة) • **السكرتير #33** • المرحلة 2: 20 (كاتب عقود) |
+| **CALENDAR — تقويم** | 03 و07 (مجدولة يوميًا) | **التخطيط #32** • السكرتير #33 بتنسيق • المرحلة 2: 22 (حارس تقويم + حاجز وقت تركيز) |
+| **INBOX — بريد** | 05 (رد AI على إيميلات الليدز — مسودات فقط) | **موظف الاستقبال #26** عبر **12** (فرز بريد + مسودات) • **13** (مساعد صفحة د. منى — تعليقات + محادثة) • **14** (موجّه البريد الاجتماعي — إنستغرام + يوتيوب → فريق الموديريتور/المبيعات) |
 | **LEAD — عملاء محتملون** | 02 (Meta Lead Ads → Sheets + واتساب)، 01 | **10** (تقييم + توجيه الليدز) • **13** (التقاط بيانات التواصل) |
-| **KNOWLEDGE — معرفة** | `docs/` + قاعدة معرفة VIP (MANUS) | المرحلة 2: 23 (مزامنة قاعدة المعرفة)، 24 (مجيب تذاكر دعم) |
+| **KNOWLEDGE — معرفة** | `docs/` + قاعدة معرفة VIP (MANUS) | الأمن السيبراني #31 بتنسيق (ضوابط وتوثيق) • المرحلة 2: 23 (مزامنة قاعدة المعرفة)، 24 (مجيب تذاكر دعم) |
 
 **القاعدة الذهبية:** أي Workflow من 00–09 يعمل لا يُعاد بناؤه ولا يُعدَّل.
 Agency OS يضيف حولها فقط. Workflow 09 (رد صفحة د. منى) يبقى كما هو تمامًا —
 Workflow 13 ملف منفصل بجانبه، وليس بديلًا عنه (انظر §6 لشرط الاشتراك).
 
-### 4. قائمة الوكلاء — 25 وكيلًا مسمّى (المرحلة 1–2)
+### 4. قائمة الوكلاء والأدوار — 33 دورًا مسمّى (الأصلية 1–25 + المعيّنة 26–33)
 
 كل وكيل: **الوظيفة / المحفّز / المدخلات / المخرجات / البوابة البشرية**.
 الحالة: ✅ مبني (المرحلة 1) • 📋 مخطط (المرحلة 2) • 👤 بشري (ليس وكيلًا، بل البوابة نفسها).
+الأدوار 26–33 عُيّنت في 2026-12-20 وحالاتها: **ACTIVE** فعّال الآن،
+**READY** مبني/مُتحقق وينتظر التفعيل الحي، **PLANNED** مخطط فقط.
+الوصف الوظيفي الكامل ومؤشرات الأداء في [`TEAM-ROLES.md`](TEAM-ROLES.md).
 
 #### MARKETING — تسويق
 
@@ -130,6 +136,48 @@ Workflow 13 ملف منفصل بجانبه، وليس بديلًا عنه (ان�
 | 23 | **Support Answerer — مجيب الدعم** 📋 (24) | يجيب عن أسئلة الدعم المتكررة من قاعدة المعرفة | رسالة دعم | سؤال → مسودة إجابة | الإنسان يراجع قبل الإرسال |
 | 24 | **Error Watchdog — حارس الأعطال** ✅ (00) | ينبّه الفريق عند فشل أي Workflow | Error Trigger | خطأ → تنبيه Slack + إيميل | **لا يعيد المحاولة أبدًا** — التنبيه فقط |
 | 25 | **Founder Approver — المؤسس المُعتمِد** 👤 | **إنسان — صاحب القرار النهائي في طابور الموافقة** | كل نشر/إرسال/صرف | مسودة → قرار اعتماد/رفض | هو البوابة نفسها — لا وكيل يحل محله |
+
+#### الأدوار المعيّنة في 2026-12-20 (26–33)
+
+اختيارات الربط: الاستقبال في INBOX لأنه الباب الأول للمحادثات؛ الوكيل في
+SALES لأنه ممثل العميل والمتابعة لا وكيل AI عام؛ المدير في OPS + FINANCE
+لأنه يملك التقارير والمصاريف وطابور الاعتماد؛ المحرر في MARKETING لجودة
+المحتوى؛ HR وظيفة داخل ADMIN حتى يبقى النموذج 8 أقسام؛ الأمن السيبراني
+أساسه OPS + FINANCE وبخط تنسيق مع KNOWLEDGE؛ التخطيط أساسه CALENDAR وبخط
+مع MARKETING؛ السكرتير أساسه ADMIN وبخط مع CALENDAR.
+
+| # | الدور | القسم | المسؤوليات | الأدوات / Workflows / المهارات | البوابة البشرية والحدود | الحالة |
+|---|---|---|---|---|---|---|
+| 26 | **Receptionist — موظف الاستقبال** | INBOX (+ LEAD) | استقبال التعليقات والرسائل والإيميل، جمع بيانات التواصل، التوجيه والتصعيد | 12 + 13 + 14، قوالب معتمدة، Sheets، إيميل الفريق | الطبي/العاجل لبشري؛ لا نصيحة طبية ولا أسعار ولا أسماء مرضى علنًا | **READY** — مبني ومُتحقق تجريبيًا؛ الحي ينتظر الاستضافة والتوكن |
+| 27 | **Agency Representative — الوكيل** | SALES (+ LEAD) | تأهيل الليد، المتابعة، تحويل الاهتمام لمكالمة/عرض | 01 + 02 + 08 + 10، `agency-ads`، `agency-copywriting` | الإنسان يجري المكالمة ويرسل العرض ويعتمد السعر | **READY** — التقييم والتوجيه مُتحقق منهما؛ الالتقاط الحي معلق |
+| 28 | **Manager — المدير** | OPS + FINANCE | التقارير، الأولويات، طابور الموافقة، متابعة الأرقام والعوائق | 00 + 03 + 07 + 10، ROADMAP، Sheets، CI | اعتماد أول وتوصية؛ المؤسس #25 نهائي للنشر/الإرسال/الصرف | **READY** — الأصول مبنية؛ البيانات الحية تنتظر الربط |
+| 29 | **Editor — المحرر** | MARKETING | تحرير النص والتصميم والفيديو، فحص الادعاءات، بوابة جودة 85/100 | `agency-copywriting`، `agency-ad-creative`، `agency-impeccable`، `agency-ui-ux-pro-max`، 04 | لا نشر بلا اعتماد بشري؛ يفرض قواعد أسماء المرضى والأسعار والصور الحقيقية | **ACTIVE** — مهارات مثبّتة |
+| 30 | **Human Resources — الموارد البشرية** | ADMIN / HR | بطاقات أدوار، تهيئة، تدريب، مصفوفة صلاحيات | حزمة HR Onboarding مخططة وقوالب أدوار | المؤسس يعتمد التوظيف والأجور والصلاحيات الحساسة؛ لا بيانات مرضى إطلاقًا | **PLANNED** |
+| 31 | **Cybersecurity Officer — موظف الأمن السيبراني** | OPS + FINANCE (+ KNOWLEDGE) | فحص الأسرار والصلاحيات، تثبيت الإصدارات، تدقيق شهري، سلامة التغييرات | CI secrets check، 00، compose المثبّت، وثائق النسخ/التراجع | لا لمس لموقع حي بلا اعتماد وقائمة تغييرات ونسخة/تراجع مؤكدين | **ACTIVE — جزئيًا**؛ التدقيق الشهري مخطط |
+| 32 | **Planning Officer — موظف التخطيط** | CALENDAR (+ MARKETING) | خطة محتوى/حملات/بناء، كشف التعارض، مقارنة المخطط بالفعلي | 11، ROADMAP، `agency-social`، `agency-ads`، `agency-competitors` | المالك يعتمد الأولويات والميزانية والإطلاق | **ACTIVE — جزئيًا**؛ أتمتة 11 READY وتنتظر الاستضافة |
+| 33 | **Secretary — السكرتير** | ADMIN (+ CALENDAR) | مواعيد، تذكيرات، محاضر، قوائم إجراءات ومتابعة داخلية | Workflow سكرتير مخطط + تقويم/بريد/شيت وقوالب | لا إرسال خارجي أو تأكيد موعد أو تعديل تقويم آخر بلا اعتماد | **PLANNED** — مواصفات جاهزة في TEAM-ROLES |
+
+#### الهيكل التنظيمي
+
+```text
+المؤسس المُعتمِد #25 (إنسان — القرار النهائي: نشر / إرسال / صرف / تغيير حي)
+└── المدير #28 (تقارير + أولويات + طابور اعتماد أول)
+    ├── MARKETING: مخطط المحتوى #1، كاتب البوستات #2، قصّاص الفيديو #3،
+    │              باحث الزوايا #4، المحرر #29، التخطيط #32 (تنسيق)
+    ├── SALES: رادّ الرسائل #5، حاجز المكالمات #6، كاتب العروض #7، الوكيل #27
+    ├── OPS + FINANCE: المراسل اليومي #8، مذكّر الفواتير #9،
+    │                  مراقب المصاريف #10، الأمن السيبراني #31
+    ├── ADMIN: مرسل الترحيب #11، كاتب العقود #12، الموارد البشرية #30، السكرتير #33
+    ├── CALENDAR: حارس التقويم #13، حاجز التركيز #14، التخطيط #32، السكرتير #33 (تنسيق)
+    ├── INBOX: فارز الإيميلات #15، كاتب المسودات #16، مساعد د. منى #17،
+    │          موجّه البريد الاجتماعي #18، موظف الاستقبال #26
+    ├── LEAD: ملتقط الليدز #19، مقيّم الليدز #20، موجّه الليدز #21
+    └── KNOWLEDGE: حارس المعرفة #22، مجيب الدعم #23، حارس الأعطال #24،
+                   الأمن السيبراني #31 (تنسيق ضوابط وتوثيق)
+```
+
+المدير ينسّق ويجهّز القرار، ولا يلغي بوابة المؤسس. الأدوار ذات الخط الثاني
+تظهر في قسمين للتنسيق فقط؛ لكل دور مسؤولية ومالك واحد في جدول القائمة.
 
 ### 5. المرحلة 1 — ما تم بناؤه (Workflows 10–13)
 
@@ -411,7 +459,7 @@ is published, sent or spent without a human yes.
 **Agency OS is the same idea, built on reality:** the same repo, the same
 n8n, the same ten existing workflows (00–09) as the foundation — nothing
 that works is rebuilt, no existing workflow is duplicated. Instead of 48
-agents at once, we build **25 named agents in 3 phases** (Phase 1: 4 new
+agents at once, we build **25 named agents in 3 phases**, then appointed **8 roles on 2026-12-20 for a 33-role roster** (Phase 1: 4 new
 workflows, 10–13), each with a written job, trigger, inputs, outputs and
 human gate.
 
@@ -432,12 +480,16 @@ booking" wording was wrong — WhatsApp IS the online booking channel.)
 
 Existing workflows 00–09 map to the departments as in the Arabic table;
 Phase 1 adds 10 (LEAD), 11 (MARKETING), 12 (INBOX) and 13 (INBOX + LEAD);
-Phase 2 adds 14 (built) and 15–24 (planned). **Golden rule:** a working 00–09 workflow is never
+Phase 2 adds 14 (built) and 15–24 (planned). The 2026-12-20 appointed
+roles map as: Receptionist #26 → INBOX, Agency Representative #27 → SALES,
+Manager #28 → OPS + FINANCE, Editor #29 → MARKETING, HR #30 → ADMIN/HR,
+Cybersecurity #31 → OPS + FINANCE with KNOWLEDGE, Planning #32 → CALENDAR
+with MARKETING, Secretary #33 → ADMIN with CALENDAR. **Golden rule:** a working 00–09 workflow is never
 rebuilt or modified. Workflow 09 stays exactly as-is — workflow 13 is a
 separate file next to it, not a replacement (see §6 for the subscription
 condition).
 
-### 4. Agent roster — 25 named agents (Phases 1–2)
+### 4. Agent and role roster — 33 named roles (original 1–25 + appointed 26–33)
 
 Same roster as the Arabic tables: MARKETING — Content Planner (11) ✅,
 Post Writer (04) ✅, Video Cutter (15) 📋, Ad Angle Finder (16) 📋;
@@ -450,6 +502,44 @@ Assistant (13) ✅, Social Inbox Router (14) ✅; LEAD — Lead Capturer (01 + 0
 Lead Router (10) ✅; KNOWLEDGE — Knowledge Keeper (23) 📋, Support
 Answerer (24) 📋, Error Watchdog (00) ✅, Founder Approver 👤 (human —
 the approval queue itself).
+
+Appointed roles (2026-12-20; full job descriptions and KPIs in
+[`TEAM-ROLES.md`](TEAM-ROLES.md)). Status means **ACTIVE** working now,
+**READY** built/verified but waiting for live activation, or **PLANNED**
+specification only.
+
+| # | Role | Department | Responsibilities | Tools / workflows / skills | Human gate and guardrails | Status |
+|---|---|---|---|---|---|---|
+| 26 | **Receptionist** | INBOX (+ LEAD) | Receive comments/messages/email, collect contact details, route and escalate | 12 + 13 + 14, approved templates, Sheets, team email | Medical/urgent to human; no medical advice, prices, or public patient names | **READY** — dry-run verified; live waits for hosting/token |
+| 27 | **Agency Representative** | SALES (+ LEAD) | Qualify leads, follow up, move interest to call/proposal | 01 + 02 + 08 + 10, `agency-ads`, `agency-copywriting` | Human calls, sends proposal, approves price | **READY** — scoring/routing verified; live capture pending |
+| 28 | **Manager** | OPS + FINANCE | Reports, priorities, approval queue, numbers/blockers | 00 + 03 + 07 + 10, ROADMAP, Sheets, CI | First-line review; Founder #25 final for publish/send/spend | **READY** — assets built; live data links pending |
+| 29 | **Editor** | MARKETING | Edit copy/design/video, check claims, enforce 85/100 quality gate | `agency-copywriting`, `agency-ad-creative`, `agency-impeccable`, `agency-ui-ux-pro-max`, 04 | No publishing without human approval; enforces patient-name/price/real-photo rules | **ACTIVE** — skills installed |
+| 30 | **Human Resources** | ADMIN / HR | Role cards, onboarding, training, permission matrix | Planned HR onboarding pack and role templates | Founder approves hiring/pay/sensitive permissions; no patient data at all | **PLANNED** |
+| 31 | **Cybersecurity Officer** | OPS + FINANCE (+ KNOWLEDGE) | Secret/permission checks, version pins, monthly audit, change safety | CI secrets check, 00, pinned compose, backup/rollback docs | No live-site touch without approval, named change list, confirmed backup/rollback | **ACTIVE — partial**; monthly audit planned |
+| 32 | **Planning Officer** | CALENDAR (+ MARKETING) | Content/campaign/build plans, clash detection, plan-vs-actual | 11, ROADMAP, `agency-social`, `agency-ads`, `agency-competitors` | Owner approves priorities/budget/launch | **ACTIVE — partial**; workflow 11 automation READY, waits for hosting |
+| 33 | **Secretary** | ADMIN (+ CALENDAR) | Appointments, reminders, minutes, action lists, internal follow-up | Planned Secretary workflow + calendar/email/Sheets/templates | No external send, appointment confirmation, or another person's calendar change without approval | **PLANNED** — specification ready |
+
+```text
+Founder Approver #25 (human — final publish / send / spend / live-change decision)
+└── Manager #28 (reports + priorities + first-line approval queue)
+    ├── MARKETING: Content Planner #1, Post Writer #2, Video Cutter #3,
+    │              Ad Angle Finder #4, Editor #29, Planning #32 (dotted line)
+    ├── SALES: DM Replier #5, Call Booker #6, Proposal Writer #7, Representative #27
+    ├── OPS + FINANCE: Daily Reporter #8, Invoice Reminder #9,
+    │                  Spend Watcher #10, Cybersecurity #31
+    ├── ADMIN: Onboarding Sender #11, Contract Drafter #12, HR #30, Secretary #33
+    ├── CALENDAR: Calendar Keeper #13, Focus Blocker #14, Planning #32,
+    │             Secretary #33 (dotted line)
+    ├── INBOX: Email Sorter #15, Reply Drafter #16, Dr Mona Assistant #17,
+    │          Social Inbox Router #18, Receptionist #26
+    ├── LEAD: Lead Capturer #19, Lead Scorer #20, Lead Router #21
+    └── KNOWLEDGE: Knowledge Keeper #22, Support Answerer #23, Error Watchdog #24,
+                   Cybersecurity #31 (dotted line: controls/documentation)
+```
+
+The Manager coordinates and prepares decisions; the Founder gate remains.
+Dotted-line roles appear in two departments for coordination only, with one
+accountable owner in the roster table.
 
 ### 5. Phase 1 — built (workflows 10–13)
 
@@ -667,7 +757,7 @@ email (static validation only).
 ## ملحق 2026-12-20 — طبقة أدوات الذكاء (AI Tools Layer)
 
 > التفاصيل الكاملة والقواعد الملزمة: [`AGENCY-AI-TOOLS.md`](AGENCY-AI-TOOLS.md).
-> القائمة تبقى **25 وكيلًا** — الأدوات طبقة قدرات تحت الأقسام، لا وكلاء جدد.
+> طبقة الأدوات نفسها لم تضف وكلاء؛ ثم عُيّنت 8 أدوار لاحقًا في 2026-12-20 فأصبحت القائمة **33 دورًا** (انظر §4 و[`TEAM-ROLES.md`](TEAM-ROLES.md)).
 
 | القسم | الأداة | الحالة |
 |---|---|---|
@@ -681,8 +771,8 @@ email (static validation only).
 معيار قبول؛ الأمان والفائدة الفعلية هما المعيار.
 
 **Addendum 2026-12-20 — AI tools layer.** Full detail and binding rules:
-[`AGENCY-AI-TOOLS.md`](AGENCY-AI-TOOLS.md). The roster stays at **25 agents**;
-tools are a capability layer under the departments, not new agents.
+[`AGENCY-AI-TOOLS.md`](AGENCY-AI-TOOLS.md). The tools layer itself added no
+agents; eight roles were appointed later on 2026-12-20, making the roster **33 roles** (see §4 and [`TEAM-ROLES.md`](TEAM-ROLES.md)).
 MARKETING ← marketingskills (cherry-picked); design quality ← impeccable +
 ui-ux-pro-max; OPS ← n8n-mcp once n8n is hosted (local, scoped key only);
 KNOWLEDGE/INBOX/LEAD keep using the assistant's own memory and search.
