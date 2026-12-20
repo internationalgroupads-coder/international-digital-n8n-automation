@@ -155,7 +155,7 @@ SALES لأنه ممثل العميل والمتابعة لا وكيل AI عام�
 | 30 | **Human Resources — الموارد البشرية** | ADMIN / HR | بطاقات أدوار، تهيئة، تدريب، مصفوفة صلاحيات | حزمة HR Onboarding مخططة وقوالب أدوار | المؤسس يعتمد التوظيف والأجور والصلاحيات الحساسة؛ لا بيانات مرضى إطلاقًا | **PLANNED** |
 | 31 | **Cybersecurity Officer — موظف الأمن السيبراني** | OPS + FINANCE (+ KNOWLEDGE) | فحص الأسرار والصلاحيات، تثبيت الإصدارات، تدقيق شهري، سلامة التغييرات | CI secrets check، 00، compose المثبّت، وثائق النسخ/التراجع | لا لمس لموقع حي بلا اعتماد وقائمة تغييرات ونسخة/تراجع مؤكدين | **ACTIVE — جزئيًا**؛ التدقيق الشهري مخطط |
 | 32 | **Planning Officer — موظف التخطيط** | CALENDAR (+ MARKETING) | خطة محتوى/حملات/بناء، كشف التعارض، مقارنة المخطط بالفعلي | 11، ROADMAP، `agency-social`، `agency-ads`، `agency-competitors` | المالك يعتمد الأولويات والميزانية والإطلاق | **ACTIVE — جزئيًا**؛ أتمتة 11 READY وتنتظر الاستضافة |
-| 33 | **Secretary — السكرتير** | ADMIN (+ CALENDAR) | مواعيد، تذكيرات، محاضر، قوائم إجراءات ومتابعة داخلية | Workflow سكرتير مخطط + تقويم/بريد/شيت وقوالب | لا إرسال خارجي أو تأكيد موعد أو تعديل تقويم آخر بلا اعتماد | **PLANNED** — مواصفات جاهزة في TEAM-ROLES |
+| 33 | **Secretary — السكرتير** | ADMIN (+ CALENDAR) | مواعيد، تذكيرات، محاضر، قوائم إجراءات ومتابعة داخلية | Workflow 25 سكرتير (مسودات + متابعة متأخرات) + بريد/شيت | لا إرسال خارجي أو تأكيد موعد أو تعديل تقويم آخر بلا اعتماد | **READY** — مبني 2026-12-20، الحي ينتظر الدمج والاستضافة |
 
 #### الهيكل التنظيمي
 
@@ -517,7 +517,7 @@ specification only.
 | 30 | **Human Resources** | ADMIN / HR | Role cards, onboarding, training, permission matrix | Planned HR onboarding pack and role templates | Founder approves hiring/pay/sensitive permissions; no patient data at all | **PLANNED** |
 | 31 | **Cybersecurity Officer** | OPS + FINANCE (+ KNOWLEDGE) | Secret/permission checks, version pins, monthly audit, change safety | CI secrets check, 00, pinned compose, backup/rollback docs | No live-site touch without approval, named change list, confirmed backup/rollback | **ACTIVE — partial**; monthly audit planned |
 | 32 | **Planning Officer** | CALENDAR (+ MARKETING) | Content/campaign/build plans, clash detection, plan-vs-actual | 11, ROADMAP, `agency-social`, `agency-ads`, `agency-competitors` | Owner approves priorities/budget/launch | **ACTIVE — partial**; workflow 11 automation READY, waits for hosting |
-| 33 | **Secretary** | ADMIN (+ CALENDAR) | Appointments, reminders, minutes, action lists, internal follow-up | Planned Secretary workflow + calendar/email/Sheets/templates | No external send, appointment confirmation, or another person's calendar change without approval | **PLANNED** — specification ready |
+| 33 | **Secretary** | ADMIN (+ CALENDAR) | Appointments, reminders, minutes, action lists, internal follow-up | Secretary workflow 25 (drafts + overdue follow-up) + email/Sheets | No external send, appointment confirmation, or another person's calendar change without approval | **READY** — built 2026-12-20, live waits for merge + hosting |
 
 ```text
 Founder Approver #25 (human — final publish / send / spend / live-change decision)
