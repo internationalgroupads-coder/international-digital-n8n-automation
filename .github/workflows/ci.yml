@@ -1,0 +1,42 @@
+name: CI — validate workflows & docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate JSON + YAML + Markdown
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate workflow JSON files
+        run: |
+          for f in workflows/*.json; do
+            echo "Checking $f"
+            python3 -m json.tool "$f" > /dev/null || exit 1
+          done
+          echo "All workflow JSON files are valid."
+
+      - name: Validate workflows (structure + env + connections)
+        run: python3 scripts/validate-workflows.py
+
+      - name: Validate docker-compose.yml
+        run: |
+          pip install pyyaml
+          python3 -c "import yaml, sys; yaml.safe_load(open('docker-compose.yml')); print('docker-compose.yml parses OK.')"
+
+      - name: Check no secrets committed
+        run: |
+          if git ls-files | grep -x '\.env'; then echo "ERROR: .env is tracked!" && exit 1; fi
+          if grep -rInE 'sk-[A-Za-z0-9]{20,}|REPLACE_ME' --include='*.json' workflows/; then echo "ERROR: placeholder/secret-like value in workflow JSON" && exit 1; fi
+          echo "No .env tracked, no secret-like values in workflows."
+
+      - name: Markdown lint (light)
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: "**/*.md"

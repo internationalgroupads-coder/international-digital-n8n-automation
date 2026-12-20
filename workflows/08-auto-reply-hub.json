@@ -1,0 +1,292 @@
+{
+  "connections": {
+    "Edit Fields — Message Input": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Business Hours?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Message Input",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Message Input",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Build WhatsApp Body",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Webhook — Incoming Message": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Business Hours?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Send WhatsApp Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Conversation",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Build WhatsApp Body": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Send WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "description": "REQUIRED CREDENTIALS: OpenAI API key (env OPENAI_API_KEY), Google Sheets OAuth2. ENV: OPENAI_MODEL, GOOGLE_SHEET_LEADS_ID, WHATSAPP_API_TOKEN, WHATSAPP_PHONE_NUMBER_ID, TEAM_ALERT_EMAIL. MODEL: OpenAI reads the latest model from env OPENAI_MODEL (set it in .env to the latest OpenAI model your account supports — never hardcoded here). FLOW: Webhook (incoming message from WhatsApp / Messenger / website form) → IF (business hours 09:00–16:59 Africa/Cairo — both branches continue to Edit Fields, so out-of-hours replies are still sent; the check only tags the message via the business_hours field, it never blocks a reply) → Edit Fields (normalize sender/message/channel) → OpenAI (draft a short reply in the sender's language) → HTTP (send the reply via WhatsApp Business Cloud API: POST graph.facebook.com/v21.0/{phone-number-id}/messages) → Google Sheets (log the conversation; the logged reply is the AI draft from the OpenAI node). RULES: (1) Reply templates must be approved before use — WhatsApp requires approved templates. (2) NO medical advice in auto-replies — for clinics, any medical question hands over to a human immediately. (3) Human handover: if the message asks about treatment, prices, appointments or symptoms, flag it for the team instead of auto-answering. (4) Never invent prices, promises or availability. WEBHOOK AUTH: the webhook requires header auth (X-Webhook-Secret, value = WEBHOOK_SECRET — create the 'Webhook Header Auth' credential in the n8n UI). UNVERIFIED: the OpenAI output field (output/text/message.content/choices[0].message.content) is a fallback chain that MUST be confirmed on the first real n8n run (see TESTING.md) — do not trust it until then.",
+  "name": "08 — Auto-Reply Hub (International Digital)",
+  "nodes": [
+    {
+      "id": "webhook-incoming-message",
+      "name": "Webhook — Incoming Message",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "incoming-message",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Webhook Header Auth — create in n8n UI (header X-Webhook-Secret, value = WEBHOOK_SECRET)"
+        }
+      },
+      "webhookId": "4317e939-85af-4e97-8814-51c9abf3b1ec"
+    },
+    {
+      "id": "if-business-hours",
+      "name": "IF — Business Hours?",
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $now.setZone('Africa/Cairo').hour >= 9 && $now.setZone('Africa/Cairo').hour < 17 }}",
+              "value2": true
+            }
+          ],
+          "dateTime": [],
+          "number": [],
+          "string": []
+        },
+        "options": {}
+      },
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1
+    },
+    {
+      "id": "edit-fields-message-input",
+      "name": "Edit Fields — Message Input",
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "sender",
+              "value": "={{ $json.body.sender || $json.body.from || 'unknown' }}"
+            },
+            {
+              "name": "channel",
+              "value": "={{ $json.body.channel || 'whatsapp' }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.body.message || $json.body.text || '' }}"
+            },
+            {
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ],
+          "boolean": [
+            {
+              "name": "business_hours",
+              "value": "={{ $now.setZone('Africa/Cairo').hour >= 9 && $now.setZone('Africa/Cairo').hour < 17 }}"
+            }
+          ]
+        }
+      },
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      },
+      "id": "openai-draft-reply",
+      "name": "OpenAI — Draft Reply",
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "content": "You are the assistant of International Advertising Agency (International Digital). Reply in the sender's language (Arabic or English). Be short, warm and professional. Services: Google Ads, Meta Ads, TikTok, Snapchat, SEO, Web Design, Visual Identity, Online Strategy. Phone: +201010528200. RULES: Never give medical advice. Never invent prices, promises or availability. If the message asks about treatment, symptoms, appointments or prices, do NOT answer it — instead write: the team will contact them shortly, and flag it for human follow-up.",
+              "role": "system"
+            },
+            {
+              "content": "=Incoming {{ $json.channel }} message from {{ $json.sender }}: {{ $json.message }}. Write a reply (max 80 words). If it is a medical/clinic question, only acknowledge it and say the team will call them — do not answer the medical question.",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        900,
+        300
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Build the WhatsApp Cloud API request body as a plain object.\n// The HTTP node sends it via jsonBody = $json.body (object passthrough),\n// so AI-draft text containing quotes can never break JSON parsing.\nconst ai = $input.first().json;\nconst draft = ai.output || ai.text || ai.message?.content || ai.choices?.[0]?.message?.content || '';\nconst sender = $('Edit Fields — Message Input').first().json.sender;\nreturn [{ json: { body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: sender, type: 'text', text: { preview_url: false, body: draft } } } }];\n"
+      },
+      "id": "code-build-whatsapp-body",
+      "name": "Code — Build WhatsApp Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1010,
+        300
+      ]
+    },
+    {
+      "id": "http-send-reply",
+      "name": "HTTP — Send WhatsApp Reply",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "notes": "WhatsApp Business Cloud API — sends the AI draft as a WhatsApp text message. The sender must have messaged the business first (24h customer-service window) unless an approved template is used. Messenger fallback: swap URL/body for the Messenger Send API — see workflows/README.md."
+        },
+        "sendBody": true
+      },
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "continueOnFail": true
+    },
+    {
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      },
+      "id": "google-sheets-log-conversation",
+      "name": "Google Sheets — Log Conversation",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "channel": "={{ $('Edit Fields — Message Input').item.json.channel }}",
+            "message": "={{ $('Edit Fields — Message Input').item.json.message }}",
+            "received_at": "={{ $('Edit Fields — Message Input').item.json.received_at }}",
+            "reply": "={{ ($('OpenAI — Draft Reply').item.json.output || $('OpenAI — Draft Reply').item.json.text || $('OpenAI — Draft Reply').item.json.message?.content || $('OpenAI — Draft Reply').item.json.choices?.[0]?.message?.content || '') }}",
+            "sender": "={{ $('Edit Fields — Message Input').item.json.sender }}"
+          }
+        },
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "operation": "append",
+        "options": {},
+        "sheetName": "Conversations"
+      },
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1
+    }
+  ]
+}

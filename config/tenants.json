@@ -1,0 +1,132 @@
+{
+  "note": "Tenant metadata ONLY. This file holds no credentials, tokens, keys, passwords, secrets, or real account IDs. Integration values are status markers (PENDING_CREDENTIAL) until credentials are provisioned through the approved secure flow. Anything unverified is null, PENDING_* or PROVISIONAL — never invented.",
+  "schema_version": "1.0.0",
+  "tenants": {
+    "dr_mona_mubarak": {
+      "approval_requirements": {
+        "medical_content": "clinician approval required for all medical content",
+        "publishing": "clinician approval required"
+      },
+      "brand": "Dr Mona Mubarak — Chronic Pain Consultant",
+      "clinics": [
+        {
+          "address": "Unit D1, Tallaght Cross East, Tallaght, Dublin, D24 P2TY",
+          "address_status": "PROVISIONAL",
+          "city": "Dublin",
+          "name": "Affidea Clinic Tallaght",
+          "note": "Address provisional — needs owner confirmation"
+        },
+        {
+          "address": "Suite 8, Doughiska, Co. Galway, H91 HHT0",
+          "address_status": "PROVISIONAL",
+          "city": "Galway",
+          "name": "Galway Clinic",
+          "note": "Address provisional — needs owner confirmation"
+        }
+      ],
+      "consultation_prices": null,
+      "contact": {
+        "email": "drmubarak@paintreatment.ie",
+        "phone": "+353851796263",
+        "whatsapp": "+353851796263",
+        "whatsapp_link": "https://wa.me/353851796263"
+      },
+      "enabled_modules": [
+        "website management",
+        "consultation requests",
+        "medical education",
+        "chronic pain content",
+        "SEO",
+        "YouTube growth",
+        "patient communication",
+        "clinic info",
+        "appointment requests"
+      ],
+      "hours": "9-5",
+      "hours_status": "PROVISIONAL",
+      "id": "dr_mona_mubarak",
+      "integration_status": {
+        "google_sheets_credential": "PENDING_CREDENTIAL",
+        "live": false,
+        "meta_page_token": "PENDING_CREDENTIAL",
+        "whatsapp_token": "PENDING_CREDENTIAL",
+        "wordpress_rest_credential": "PENDING_CREDENTIAL",
+        "youtube_oauth": "PENDING_CREDENTIAL"
+      },
+      "locale": "en",
+      "locales": [
+        "en",
+        "ar"
+      ],
+      "social": {
+        "facebook": null,
+        "instagram": "@dr.monamubarak",
+        "snapchat": null,
+        "tiktok": null,
+        "youtube": "https://www.youtube.com/@MonaMubarakDublin"
+      },
+      "timezone": "Europe/Dublin",
+      "website": "https://www.drmonamubarak.com/"
+    },
+    "international_agency": {
+      "approval_requirements": {
+        "publishing": "owner approval required",
+        "spend": "owner approval required"
+      },
+      "brand": "International Digital Agency",
+      "contact": {
+        "email": "internationalgroupads@gmail.com",
+        "phone": "+201010528200"
+      },
+      "enabled_modules": [
+        "marketing automation",
+        "lead generation",
+        "CRM",
+        "client onboarding",
+        "sales reporting",
+        "SEO services",
+        "social management"
+      ],
+      "id": "international_agency",
+      "integration_status": {
+        "google_sheets_credential": "PENDING_CREDENTIAL",
+        "live": false,
+        "meta_page_token": "PENDING_CREDENTIAL",
+        "whatsapp_token": "PENDING_CREDENTIAL",
+        "wordpress_rest_credential": "PENDING_CREDENTIAL",
+        "youtube_oauth": "PENDING_CREDENTIAL"
+      },
+      "locale": "en",
+      "locales": [
+        "en",
+        "ar"
+      ],
+      "markets": [
+        "Egypt",
+        "Gulf",
+        "Europe"
+      ],
+      "services": [
+        "Google Ads",
+        "Meta Ads",
+        "TikTok",
+        "Snapchat",
+        "SEO",
+        "Web Design",
+        "Visual Identity",
+        "Online Strategy"
+      ],
+      "social": {
+        "facebook": "https://www.facebook.com/InternationalAdsagency",
+        "instagram": null,
+        "snapchat": null,
+        "tiktok": null,
+        "youtube": null
+      },
+      "timezone": "Africa/Cairo",
+      "website": null,
+      "website_status": "PENDING_VERIFICATION"
+    }
+  },
+  "version": "1.0.0"
+}

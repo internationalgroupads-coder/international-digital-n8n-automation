@@ -1,0 +1,112 @@
+# Workflows — International Digital
+
+كل ملف JSON هنا Workflow جاهز للاستيراد في n8n (**Workflows → … → Import from File**).
+لا توجد أسرار حقيقية في أي ملف — الـ Credentials تُربط من واجهة n8n، والقيم من `{{$env.VAR}}`.
+
+> قبل الاستيراد: أنشئ Google Sheet فيه التبويبات: `Leads` ،`Meta Leads` ،`Email Replies` ،`Clients` ،`Daily Reports` ،`Content Queue` ،`Marketing Digest` ،`Conversations`
+> (أعمدة بأسماء الحقول نفسها)، وضع الـ Spreadsheet ID في `.env`.
+>
+> ملاحظة: Workflow 08 يسجّل محادثات واتساب/Messenger في تبويب `Conversations` (مش `Email Replies`)، و Workflow 07 يسجّل في `Marketing Digest`.
+
+## 00 — Error Watchdog (Error Trigger)
+
+**الملف:** `00-error-watchdog.json`
+**الـ Trigger:** Error Trigger — يشتغل تلقائيًا لما أي Workflow تاني يفشل.
+**العقد:** Error Trigger → Edit Fields (اسم الـ Workflow + رسالة الخطأ + رقم التنفيذ + العقدة الفاشلة) → تنبيه Slack + إيميل للفريق (متوازيين).
+**ماذا يفعل:** يبلّغ الفريق فورًا بأي فشل تنفيذ (اسم الـ Workflow والخطأ) على Slack وإيميل `TEAM_ALERT_EMAIL`. **بينبّه بس — مش بيعيد المحاولة أبدًا.**
+**الإعداد:** فعّله من n8n (Workflows → Error Trigger → Active) بعد ما تربط Slack webhook والـ Gmail Credential. ENV: `SLACK_WEBHOOK_URL` ،`TEAM_ALERT_EMAIL`.
+
+## 01 — Lead Capture & Auto-Reply
+
+**الملف:** `01-lead-capture-auto-reply.json`
+**الـ Trigger:** Webhook — `POST /webhook/new-lead` (من فورم الموقع).
+**العقد (Nodes):** Webhook → Edit Fields (Set) → OpenAI → Gmail → Google Sheets.
+**ماذا يفعل:** يستقبل ليد جديد، يوحّد بياناته، يكتب ردًا بالذكاء الاصطناعي بلغة الليد، **يحفظه كمسودة Gmail (Draft)** — لا يُرسل تلقائيًا أبدًا — ويراجع إنسان المسودة ويرسلها بنفسه، ويحفظ الليد في Sheets.
+**⚠️ مراجعة بشرية إلزامية:** عقدة Gmail في هذا الـ Workflow تنشئ **مسودة** فقط (P1-5)؛ لا يوجد إرسال تلقائي لردود الذكاء الاصطناعي. إنسان يراجع كل مسودة ويرسلها من Gmail.
+**هذا هو الـ Example Workflow من خريطة n8n:** Webhook → Edit Fields → OpenAI → Gmail → Google Sheets.
+**الإعداد:** Credentials: Gmail + Google Sheets + OpenAI. ENV: `GOOGLE_SHEET_LEADS_ID`.
+**الاختبار:** أرسل POST تجريبيًا إلى الـ Webhook URL وتأكد من ظهور **المسودة** في Gmail (لا يُرسل إيميل تلقائيًا) وظهور الصف في Sheets.
+
+## 02 — Meta Lead Ads → Sheets + WhatsApp
+
+**الملف:** `02-meta-lead-to-sheets-whatsapp.json`
+**الـ Trigger:** Webhook — Meta Lead Ads (Facebook). عقدتا Webhook على نفس المسار `/webhook/meta-leads`: واحدة GET للتحقق، وواحدة POST لاستقبال الليدز (n8n يفرّق بينهما بالـ HTTP Method).
+**العقد:** Webhook (POST) → IF → HTTP (Meta Graph API) → Edit Fields → Google Sheets + HTTP (WhatsApp) → Gmail. وفرع التحقق: Webhook (GET) → IF (التحقق؟) → Respond to Webhook (يرجع `hub.challenge`) أو 403.
+**ماذا يفعل:** عند ليد جديد من إعلان Meta، يجلب بياناته من Graph API، يحفظه في Sheets، يرسل تنبيه WhatsApp للفريق، ثم إيميل تنبيه.
+**الإعداد:** في Meta App → Webhooks: Callback URL = `https://<n8n-host>/webhook/meta-leads`، و Verify Token = قيمة `META_WEBHOOK_VERIFY_TOKEN` من `.env` (نفس القيمة حرفيًا). أنشئ قالب WhatsApp باسم `new_lead_alert` في Business Manager أولًا. **ملاحظة:** القالب في ملف الـ JSON الحالي بلا `components` — لو القالب المعتمد في Business Manager فيه متغيّرات (`{{1}}`…) لازم تضيف `components` بقيمها في عقدة WhatsApp، وإلا سيفشل الإرسال. ENV: `META_PAGE_ACCESS_TOKEN` ،`WHATSAPP_API_TOKEN` ،`WHATSAPP_PHONE_NUMBER_ID` ،`WHATSAPP_TEAM_NUMBER` ،`GOOGLE_SHEET_LEADS_ID` ،`TEAM_ALERT_EMAIL`.
+**الاختبار:** جرّب GET للتحقق أولًا: `…/webhook/meta-leads?hub.mode=subscribe&hub.verify_token=<TOKEN>&hub.challenge=TEST123` لازم يرجع 200 والجسم `TEST123`. وبتوكن غلط لازم يرجع 403. بعدها جرّب ليد تجريبي من Meta (Test Lead Ad) وتأكد من الصف في `Meta Leads` والتنبيه والإيميل. التفاصيل الكاملة في `docs/04-integrations.md` (قسم التحقق من Webhook).
+
+## 03 — Daily Business Report
+
+**الملف:** `03-daily-report-to-email.json`
+**الـ Trigger:** Schedule — يوميًا 09:00 (Africa/Cairo).
+**العقد:** Schedule → Google Sheets (قراءة الليدز) → Code (تجميع ليدز أمس) → Edit Fields → Google Sheets → Gmail. وعقدة اختيارية معطّلة: HTTP — Meta Ads Insights.
+**ماذا يفعل:** كل صباح يقرأ الليدز من شيت `Leads` (بيانات حقيقية من Workflow 01 و 02)، ويجمّع ليدز أمس (العدد، كام واحد معاه تليفون/إيميل، التقسيم حسب الخدمة)، ويسجّله في `Daily Reports`، ويرسله بالإيميل للفريق. مفيش Placeholder في الـ Workflow ده — مصدر البيانات الحقيقي هو Sheets. ده التقرير **التشغيلي** (الليدز بس) — ملخص التسويق بيتبعت من Workflow 07 الساعة 09:30 بعنوان مختلف، فالإيميلين مش بيتعارضوا.
+**الفرع الاختياري (معطّل افتراضيًا):** عقدة `HTTP — Meta Ads Insights (Optional — Disabled)` تقرأ صرف/مشاهدات/نقرات/وصول أمس من Meta Marketing API (`GET /act_<META_AD_ACCOUNT_ID>/insights?fields=spend,impressions,clicks,reach&date_preset=yesterday`). فعّلها (disabled=false) ووصّلها في السلسلة **فقط بعد** ما تضيف بيانات Meta Ads في `.env`. ENV: `GOOGLE_SHEET_LEADS_ID` ،`GOOGLE_SHEET_REPORT_ID` ،`TEAM_ALERT_EMAIL` ،`META_AD_ACCOUNT_ID` ،`META_PAGE_ACCESS_TOKEN` (للفرع الاختياري بس). غيّر وقت الـ Schedule من عقدة Schedule إن أردت.
+
+## 04 — Content Create & Publish (with Human Approval)
+
+**الملف:** `04-content-create-publish.json`
+**الـ Trigger:** Form — فورم طلب محتوى (الموضوع / المنصة / اللغة / ملاحظات).
+**العقد:** Form → OpenAI → Google Sheets → Gmail → Wait → Google Sheets (قراءة Content Queue) → IF (موافقة؟) → Set (تشيك ليست النشر اليدوي) / IF (لسه معلّق أو مرفوض؟) → Google Sheets (تسجيل النتيجة في Content Log).
+**ماذا يفعل:** يكتب مسودة بوست (كابشن + هاشتاجات) بالذكاء الاصطناعي، يحفظها في Content Queue بحالة `PENDING APPROVAL`، ويرسل إيميل طلب موافقة للفريق.
+**⚠️ لا يوجد نشر تلقائي:** الـ Workflow يتوقف عند عقدة Wait — إنسان يراجع المسودة وينشرها يدويًا (Instagram / LinkedIn). هذا قرار متعمَّد من الفريق. بعد الـ Wait بـ 24 ساعة الـ Workflow بيقرأ الـ Queue تاني: لو الصف `APPROVED` بيجهّز تشيك ليست للنشر اليدوي ويسجّل النتيجة، ولو لسه `PENDING` أو `REJECTED` بيسجّل كده وبس — النشر نفسه يفضل يدوي دايمًا. لازم تبويب `Content Log` يكون موجود في شيت المحتوى (أعمدة: topic, platform, outcome, checked_at)، وغيّر حالة الصف لـ `PUBLISHED` بعد النشر اليدوي عشان ميتعالجش تاني.
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail. ENV: `GOOGLE_SHEET_CONTENT_ID` ،`TEAM_ALERT_EMAIL`.
+
+## 05 — AI Auto-Reply to Lead Emails
+
+**الملف:** `05-auto-reply-leads-ai.json`
+**الـ Trigger:** Gmail Trigger — إيميل جديد يطابق كلمات الاستفسار.
+**العقد:** Gmail Trigger → IF → OpenAI → Gmail → Google Sheets.
+**ماذا يفعل:** يرد على إيميلات الاستفسار بمسودة ذكاء اصطناعي بلغة المرسل، **يحفظها كمسودة Gmail (Draft)** — لا يُرسل تلقائيًا أبدًا — ويراجع إنسان المسودة ويرسلها بنفسه، ويسجّل الرد.
+**⚠️ مراجعة بشرية إلزامية:** عقدة Gmail في هذا الـ Workflow تنشئ **مسودة** فقط (P1-5)؛ لا يوجد إرسال تلقائي لردود الذكاء الاصطناعي.
+**ملاحظة:** الـ Gmail Trigger يفحص صندوق الوارد **كل دقيقة** — راقب عدد التنفيذات واستهلاك الـ API؛ إن كبر حجم الإيميلات، قلّل التكرار أو ضيّق كلمات الفلتر.
+**الإعداد:** Credentials: Gmail + OpenAI + Google Sheets. ENV: `GOOGLE_SHEET_LEADS_ID`.
+
+## 06 — New Client Onboarding Alert
+
+**الملف:** `06-new-order-slack-alert.json`
+**الـ Trigger:** Form — فورم Onboarding لعميل جديد.
+**العقد:** Form → Edit Fields → Google Sheets → HTTP (Slack) + HTTP (Telegram) + Gmail (تلات فروع متوازية من حفظ العميل — فشل التنبيهات لا يمنع إيميل الترحيب).
+**ماذا يفعل:** (تكييف لعمل الوكالة من "new order" في الخريطة) — عند عميل جديد: يحفظ بياناته في Sheets، ويرسل تنبيه Slack وتنبيه Telegram للفريق **و** إيميل ترحيب للعميل — التلاتة فروع متوازية، مش ورا بعض.
+**الإعداد:** ENV: `GOOGLE_SHEET_LEADS_ID` ،`SLACK_WEBHOOK_URL` ،`TELEGRAM_BOT_TOKEN` ،`TELEGRAM_CHAT_ID`. عقدة Telegram اختيارية — احذفها إن لم تُستخدم.
+
+## 07 — Marketing Automation Hub
+
+**الملف:** `07-marketing-automation-hub.json`
+**الـ Trigger:** Schedule — يوميًا 09:30 (Africa/Cairo) — متأخر 30 دقيقة عن التقرير التشغيلي في Workflow 03 (09:00) عشان الإيميلين ميجوش مع بعض.
+**العقد:** Schedule → Google Sheets (قراءة الليدز) → Code (تجميع ليدز أمس في عنصر واحد) → OpenAI → Google Sheets (تسجيل الملخص) → Gmail.
+**ماذا يفعل:** كل صباح يقرأ الليدز الجديدة من شيت Leads، ويكتب ملخص تسويقي يومي بالذكاء الاصطناعي (عدد الليدز، أهم الخدمات، مين محتاج متابعة)، ويسجّله في تبويب Marketing Digest، ويبعته بالإيميل للفريق. ده ملخص **التسويق** (عنوان الإيميل "Daily Marketing Digest") — مختلف عن التقرير التشغيلي بتاع Workflow 03 (عنوانه "Daily Operational Report" الساعة 09:00).
+**الإعداد:** Credentials: Google Sheets + OpenAI + Gmail. ENV: `GOOGLE_SHEET_LEADS_ID` ،`GOOGLE_SHEET_REPORT_ID` ،`TEAM_ALERT_EMAIL` ،`OPENAI_MODEL` (الموديل من `.env` — مش مثبّت في الملف).
+
+## 08 — Auto-Reply Hub
+
+**الملف:** `08-auto-reply-hub.json`
+**الـ Trigger:** Webhook — رسالة واردة (واتساب / Messenger / فورم موقع) على `POST /webhook/incoming-message`.
+**العقد:** Webhook → IF (ساعات العمل؟ — فحص حقيقي: الساعة 09:00–16:59 بتوقيت القاهرة، والنتيجة بتتسجّل في حقل `business_hours`؛ الرد بيتبعت في كل الأحوال، برّه ساعات العمل أو جوّاها) → Edit Fields → OpenAI → HTTP (إرسال الرد) → Google Sheets (تسجيل المحادثة).
+**ماذا يفعل:** يرد إلكترونيًا على رسائل العملاء بمسودة ذكاء اصطناعي بلغتهم، ويسجّل المحادثة.
+**⚠️ قواعد:** قوالب الرد لازم موافقة مسبقة (واتساب بيطلب قوالب موافَق عليها). مفيش نصيحة طبية في الردود التلقائية — أي سؤال طبي يتحوّل لإنسان فورًا. عقدة الإرسال الحالية **WhatsApp Business Cloud API حقيقية**: `POST https://graph.facebook.com/v21.0/<WHATSAPP_PHONE_NUMBER_ID>/messages` بهيدر `Authorization: Bearer <WHATSAPP_API_TOKEN>`، والجسم `{messaging_product: "whatsapp", recipient_type: "individual", to: "<sender>", type: "text", text: {preview_url: false, body: "<AI draft>"}}`. ملاحظة: المرسل لازم يكون بعت للبيزنس أولًا (نافذة خدمة العملاء 24 ساعة) إلا لو بتستخدم قالب موافَق عليه. وسجل المحادثة بيحفظ **نص مسودة الذكاء الاصطناعي** (من عقدة OpenAI)، مش رد الـ API.
+**بديل Messenger (لو الفريق بيستخدم Messenger بدل واتساب):** بدّل عقدة الإرسال بـ `POST https://graph.facebook.com/v21.0/me/messages` مع رأس `Authorization: Bearer {{ $env.META_PAGE_ACCESS_TOKEN }}` — لا تضع التوكن في الـ URL أبدًا (التوكن في الـ URL بيتسجّل في اللوجز) والجسم `{"recipient": {"id": "<PSID>"}, "message": {"text": "<AI draft>"}}` — والـ `sender` في الحالة دي هو الـ PSID بتاع المرسل.
+**الإعداد:** Credentials: OpenAI + Google Sheets. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_LEADS_ID` ،`WHATSAPP_API_TOKEN` ،`WHATSAPP_PHONE_NUMBER_ID`.
+
+## 09 — Dr Mona Page Auto-Reply (Messenger)
+
+**الملف:** `09-dr-mona-page-auto-reply.json`
+**الـ Trigger:** Webhook — رسالة Messenger واردة على صفحة د. منى مبارك على `POST /webhook/dr-mona-messenger`.
+**العقد:** Webhook → Edit Fields (استخراج المرسل + نص الرسالة) → IF (سؤال طبي؟) → فرعين:
+- **نعم (سؤال طبي):** Edit Fields (قالب تسليم ثابت) → HTTP (إرسال عبر Messenger Send API) → Google Sheets (تسجيل بعلامة `NEEDS_HUMAN`).
+- **لا (سؤال عام):** OpenAI (مسودة بمعلومات العيادة العامة فقط) → HTTP (إرسال عبر Messenger Send API + روابط واتساب/إيميل الحجز) → Google Sheets (تسجيل بعلامة `AUTO_REPLY`).
+**ماذا يفعل:** يتكلم مع عملاء صفحة د. منى مبارك (https://www.facebook.com/100081085486547) ويوجّههم مباشرة لواتساب العيادة https://wa.me/353851796263 وإيميل drmubarak@paintreatment.ie — الحجز عن طريق العيادة فقط، مفيش حجز أونلاين. ساعات العمل 9 صباحًا – 5 مساءً، دبلن (Affidea Tallaght) وجالواي.
+**⚠️ قواعد صارمة:** مفيش نصيحة طبية في أي رد تلقائي أبدًا — أي سؤال عن الألم/التشخيص/العلاج/الجرعة/الأعراض (إنجليزي أو عربي، الكلمات في عقدة IF) يتحوّل لإنسان فورًا بقالب ثابت، ويتسجّل `NEEDS_HUMAN` في Sheets عشان فريق العيادة يرد بنفسه. مفيش اختراع أسعار أو وعود أو نتائج.
+**الإعداد:** في Meta App: اشترك في Webhooks لصفحة د. منى (Callback URL = `https://<n8n-host>/webhook/dr-mona-messenger`، و Page Access Token للصفحة). ENV: `DRMONA_META_PAGE_ACCESS_TOKEN` ،`DRMONA_META_WEBHOOK_VERIFY_TOKEN` ،`DRMONA_GOOGLE_SHEET_ID` ،`OPENAI_MODEL`. **فصل تام (Tenant Separation):** الـ Workflow ده بيستخدم بيانات د. منى بس — توكن ميتا منفصل، Verify Token منفصل، Google Sheet منفصل مملوك للعيادة، و Google Sheets Credential منفصل باسم "Google Sheets — Dr Mona" — ومبيشاركش أبدًا Sheet الليدز بتاع الوكالة (`GOOGLE_SHEET_LEADS_ID`) ولا توكن الوكالة (`META_PAGE_ACCESS_TOKEN`) ولا Credential الوكالة. فرع التحقق GET (`hub.challenge`) موجود زي Workflow 02 بالظبط، بس بتوكن التحقق الخاص بد. منى.
+**التفعيل يحتاج من المستخدم:** Page Access Token لصفحة د. منى + اشتراك Webhook في Meta App + إنسان من فريق العيادة يرد على صفوف `NEEDS_HUMAN` في Sheets. من غيرهم الـ Workflow ميتفعّلش — ومفيش أي قيمة من دي مخترعة هنا.
+
+---
+
+## خطوات عامة بعد الاستيراد (لكل Workflow)
+
+1. افتح الـ Workflow في n8n → اربط كل عقدة ملونة بالأحمر بـ Credential موجود.
+2. عدّل الـ ENV في `.env` وأعد تشغيل `docker compose up -d` إن كنت Self-Hosted.
+3. اضغط **Execute Workflow** للاختبار → راجع **Executions**.
+4. فعّل الـ Workflow (التبديل **Active** أعلى اليمين).
+5. راقب أول تنفيذ حقيقي، ثم راجع **Executions** أسبوعيًا.

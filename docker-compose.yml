@@ -1,0 +1,122 @@
+# n8n self-hosted — International Digital
+# Usage: cp .env.example .env  (fill in YOUR values)  →  docker compose up -d
+# Docs: docs/self-hosting.md
+# No real secrets in this file — everything comes from ${...} env vars.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: n8n-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-n8n}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-n8n}
+    volumes:
+      - n8n-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-n8n} -d ${POSTGRES_DB:-n8n}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    # Optional: only needed for queue mode (high volume / scaling).
+    # Disabled by default — uncomment the service and EXECUTIONS_MODE below to use it.
+    image: redis:7-alpine
+    container_name: n8n-redis
+    restart: unless-stopped
+    profiles: ["queue"]
+    volumes:
+      - n8n-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:2.50.7  # pinned — version verified via `npm view n8n version` (2.50.7); upgrade deliberately, never auto-upgrade in production
+    container_name: n8n
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-n8n}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-n8n}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Africa/Cairo}
+      TZ: ${TZ:-Africa/Cairo}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env (min 32 chars)}
+      # n8n 2.50.7 denies {{$env.*}} reads in expressions by default — without
+      # this flag every $env use fails with "access to env vars denied"
+      # (runtime bug B5, proven on the test instance 2026-12-07). Keep it
+      # "false"; do not set it to "true". Documented in .env.example too.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: ${N8N_BLOCK_ENV_ACCESS_IN_NODE:-false}
+      # Workflow env vars — passed INTO the n8n container so workflows can read
+      # them via {{$env.VAR}}. (P0-1 fix: before this fix Compose never passed
+      # them, so every $env.* read failed on the documented install path.)
+      # NOTE: the OpenAI API key is NOT here on purpose — it is an n8n UI
+      # credential (audit C-6). Only IDs / non-secret config go here.
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GOOGLE_SHEET_LEADS_ID: ${GOOGLE_SHEET_LEADS_ID:-}
+      GOOGLE_SHEET_REPORT_ID: ${GOOGLE_SHEET_REPORT_ID:-}
+      GOOGLE_SHEET_CONTENT_ID: ${GOOGLE_SHEET_CONTENT_ID:-}
+      TEAM_ALERT_EMAIL: ${TEAM_ALERT_EMAIL:-}
+      META_PAGE_ACCESS_TOKEN: ${META_PAGE_ACCESS_TOKEN:-}
+      META_AD_ACCOUNT_ID: ${META_AD_ACCOUNT_ID:-}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      # Dr Mona (workflow 09) — TENANT SEPARATION: these MUST be different
+      # values from the agency ones above (separate Meta Page token, separate
+      # webhook verify token, separate Google Sheet). Never point workflow 09
+      # at the agency's Sheet, token, or Google credential.
+      DRMONA_META_PAGE_ACCESS_TOKEN: ${DRMONA_META_PAGE_ACCESS_TOKEN:-}
+      DRMONA_META_WEBHOOK_VERIFY_TOKEN: ${DRMONA_META_WEBHOOK_VERIFY_TOKEN:-}
+      DRMONA_GOOGLE_SHEET_ID: ${DRMONA_GOOGLE_SHEET_ID:-}
+      # Agency OS (workflows 10–14) — added during the 2026-12-20 repo
+      # migration. DRMONA_META_PAGE_ID + TEAM_NOTIFY_EMAILS were the known
+      # go-live gap (declared in .env.example, absent here, so workflow 13
+      # would read empty values); the rest are the other Agency OS vars the
+      # workflows read via $env. Same tenant-separation rules as above.
+      GOOGLE_SHEET_INBOX_ID: ${GOOGLE_SHEET_INBOX_ID:-}
+      DRMONA_META_PAGE_ID: ${DRMONA_META_PAGE_ID:-}
+      TEAM_NOTIFY_EMAILS: ${TEAM_NOTIFY_EMAILS:-}
+      MODERATOR_TEAM_EMAIL: ${MODERATOR_TEAM_EMAIL:-}
+      DRMONA_INSTAGRAM_BUSINESS_ID: ${DRMONA_INSTAGRAM_BUSINESS_ID:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
+      WHATSAPP_API_TOKEN: ${WHATSAPP_API_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TEAM_NUMBER: ${WHATSAPP_TEAM_NUMBER:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Queue mode (optional — requires the redis profile):
+      # EXECUTIONS_MODE: queue
+      # QUEUE_BULL_REDIS_HOST: redis
+      # QUEUE_BULL_REDIS_PORT: 6379
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:5678/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    ports:
+      # Localhost-only: port 5678 must only be reached via the reverse proxy
+      # (see docs/self-hosting.md §6) — never expose n8n directly to the internet.
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+volumes:
+  n8n-data:
+  n8n-postgres-data:
+  n8n-redis-data:

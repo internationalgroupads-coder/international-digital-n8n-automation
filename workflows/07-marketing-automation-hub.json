@@ -1,0 +1,216 @@
+{
+  "connections": {
+    "Google Sheets — Log Digest": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Daily Marketing Digest",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Read New Leads": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Aggregate Leads",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Daily Marketing Summary": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Digest",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Aggregate Leads": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Daily Marketing Summary",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule — Daily 09:30": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Read New Leads",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": "REQUIRED CREDENTIALS: Google Sheets OAuth2 (read Leads + append Marketing Digest), OpenAI API key (env OPENAI_API_KEY), Gmail OAuth2. ENV: GOOGLE_SHEET_LEADS_ID, GOOGLE_SHEET_REPORT_ID, TEAM_ALERT_EMAIL, OPENAI_MODEL. MODEL: OpenAI reads the latest model from env OPENAI_MODEL (set it in .env to the latest OpenAI model your account supports — never hardcoded here). FLOW: Schedule (daily 09:30 Africa/Cairo) → Google Sheets (read new leads from Leads tab) → Code (aggregate ALL rows into ONE digest item: yesterday's leads only, count + by service, leads_json capped at 200 rows) → OpenAI (write a short Arabic/English daily marketing summary: new leads, top services, what needs follow-up) → Google Sheets (append the digest to Marketing Digest tab) → Gmail (send the daily marketing digest to the team). TIP: run it manually once (Execute Workflow) and read the digest before activating the schedule. AGGREGATION: one digest per day, yesterday-only (received_at date in Africa/Cairo = report_date), leads_json capped at 200 rows. UNVERIFIED: the OpenAI output field (output/text/message.content/choices[0].message.content) is a fallback chain that MUST be confirmed on the first real n8n run (see TESTING.md) — do not trust it until then. SCHEDULE NOTE: staggered 30 minutes after workflow 03's operational report (09:00) so the two morning emails do not arrive together; the subject 'Daily Marketing Digest' distinguishes it from 03's 'Daily Operational Report'. The two workflows were NOT merged — staggering + distinct subjects is the proportionate fix for the duplicate 09:00 schedule.",
+  "name": "07 — Marketing Automation Hub (International Digital)",
+  "nodes": [
+    {
+      "id": "schedule-daily-0930",
+      "name": "Schedule — Daily 09:30",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "30 9 * * *",
+              "field": "cronExpression"
+            }
+          ]
+        },
+        "trigger": {
+          "timezone": "Africa/Cairo"
+        }
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      },
+      "id": "google-sheets-read-leads",
+      "name": "Google Sheets — Read New Leads",
+      "parameters": {
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "operation": "read",
+        "options": {},
+        "sheetName": "Leads"
+      },
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Aggregate ALL Leads rows into ONE daily digest item (one digest per day).\n// Keeps only yesterday's leads: a row counts when its received_at date,\n// in Africa/Cairo, equals yesterday (report_date). Rows without a parseable\n// received_at are skipped (they cannot be proven to be from yesterday).\n// leads_json is capped at 200 rows to bound the OpenAI prompt — rows beyond\n// the cap are still counted in lead_count and by_service.\nconst items = $input.all();\nconst cairoNow = $now.setZone('Africa/Cairo');\nconst reportDate = cairoNow.minus({ days: 1 }).toFormat('yyyy-MM-dd');\n// Cairo offset (minutes east of UTC) at run time — DST-aware via Luxon.\nconst offsetMs = cairoNow.offset * 60 * 1000;\nfunction cairoDate(iso) {\n  const d = new Date(String(iso || ''));\n  if (isNaN(d.getTime())) return '';\n  return new Date(d.getTime() + offsetMs).toISOString().slice(0, 10);\n}\nconst yesterdayRows = [];\nconst byService = {};\nlet leadCount = 0;\nfor (const item of items) {\n  const row = item.json || {};\n  if (cairoDate(row.received_at) !== reportDate) continue;\n  leadCount++;\n  const service = row.service || 'Unknown';\n  byService[service] = (byService[service] || 0) + 1;\n  if (yesterdayRows.length < 200) yesterdayRows.push(row);\n}\nreturn [{ json: { report_date: reportDate, lead_count: leadCount, leads_json: JSON.stringify(yesterdayRows), by_service: byService } }];\n"
+      },
+      "id": "edit-fields-digest-input",
+      "name": "Code — Aggregate Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "notes": "One digest per day, yesterday-only (received_at date in Africa/Cairo). leads_json capped at 200 rows — rows beyond the cap still count in lead_count/by_service."
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      },
+      "id": "openai-daily-summary",
+      "name": "OpenAI — Daily Marketing Summary",
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "content": "You are the marketing analyst of International Advertising Agency (International Digital). Write a short daily marketing digest in Arabic with English service names. Services: Google Ads, Meta Ads, TikTok, Snapchat, SEO, Web Design, Visual Identity, Online Strategy. Markets: Egypt, Gulf, Europe, Worldwide. Be factual — only use the leads data given. Never invent numbers, prices or promises. End with: which leads need a follow-up call today.",
+              "role": "system"
+            },
+            {
+              "content": "=Daily digest for {{ $json.report_date }}. Leads received ({{ $json.lead_count }}): {{ $json.leads_json }}. Summarize in under 200 words: how many new leads, top services requested, top sources, and which leads need follow-up today.",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        900,
+        300
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      },
+      "id": "google-sheets-log-digest",
+      "name": "Google Sheets — Log Digest",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_count": "={{ $('Code — Aggregate Leads').item.json.lead_count }}",
+            "report_date": "={{ $('Code — Aggregate Leads').item.json.report_date }}",
+            "summary": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+          }
+        },
+        "sheetId": "={{ $env.GOOGLE_SHEET_REPORT_ID }}",
+        "operation": "append",
+        "options": {},
+        "sheetName": "Marketing Digest"
+      },
+      "position": [
+        1120,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      },
+      "id": "gmail-daily-digest",
+      "name": "Gmail — Daily Marketing Digest",
+      "parameters": {
+        "emailType": "text",
+        "message": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Daily Marketing Digest — International Digital — {{ $('Code — Aggregate Leads').item.json.report_date }}"
+      },
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "continueOnFail": true
+    }
+  ]
+}

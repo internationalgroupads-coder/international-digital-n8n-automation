@@ -1,0 +1,202 @@
+# n8n Mastery Map — Roadmap 1–100
+
+> **تصحيح العلامات — 2026-12-06:** تمت مراجعة كل علامة `[x]` / `[ ]` في هذا الملف بمطابقتها مع ملفات `workflows/*.json` الفعلية في الريبو (10 workflows: 00–09) بعد تدقيق 2026-12-06. أُلغيت علامات الخطوات غير المنفَّذة في أي Workflow، وعُلّمت خطوات المرحلة 7 المنفَّذة (61–65، 68–70) وخطوات المرحلة 8 الجاهزة (توثيق + `docker-compose.yml` — وليس VPS منشغلًا فعليًا بعد) والخطوة 20 (Error Trigger — `workflows/00-error-watchdog.json`). استثناءان: الخطوة 30 (Code Node) بقيت `[x]` لأن Workflow 03 يستخدم عقدة Code فعليًا (أُضيفت في إصلاح P0-3 بعد التدقيق)؛ والخطوة 64 (Lead Qualification) بلا عقدة Scoring مستقلة — التصنيف ضمني في ملخص Workflow 07 (يحدد الليدز المحتاجة متابعة).
+>
+> الخريطة الكاملة من الصورة (The Complete n8n Mastery Map — shwetacreates).
+> ✅ المراحل 1–6: جاهزة للاستخدام — الـ workflows في مجلد `workflows/` تغطيها (ما عدا الخطوات الملغاة أعلاه).
+> 📚 المراحل 7–10: مسار تعلّم جزئيًا — المرحلة 7 منفَّذة أغلبها (Workflows 01/04/05/07/08)، والمرحلة 8 موثَّقة وجاهزة للإعداد — الدروس في `docs/07-ai-workflows.md` حتى `docs/10-power-user.md`.
+
+- [x] = جاهز / مطبَّق في المشروع — [ ] = خطوة تعلّم (لم تُطبَّق بعد كـ workflow)
+
+---
+
+## Stage 1 — Fundamentals (1–10) ✅
+
+**GOAL: Set Up n8n & Understand the Basics**
+
+- [x] 1. What is n8n
+- [x] 2. How n8n Works
+- [x] 3. Use Cases & Benefits
+- [x] 4. n8n vs Make/Zapier
+- [x] 5. Cloud vs Self-Hosted
+- [x] 6. Tour of the Interface
+- [x] 7. Workflows, Nodes & Data Flow
+- [x] 8. Credentials & Connections
+- [x] 9. Executions & Logs
+- [x] 10. Your First Workflow
+
+📄 الدرس: [`docs/01-fundamentals.md`](docs/01-fundamentals.md)
+
+## Stage 2 — Core Nodes (11–20) ✅
+
+**GOAL: Get Comfortable with Key Nodes**
+
+- [x] 11. Trigger Nodes
+- [x] 12. Action Nodes
+- [x] 13. HTTP Request
+- [x] 14. Edit Fields (Set)
+- [x] 15. IF (Conditions)
+- [ ] 16. Switch Node
+- [ ] 17. Merge Node
+- [ ] 18. Loop Over Items (Split in Batches)
+- [x] 19. Wait / Delay
+- [x] 20. Error Trigger — موجود في `workflows/00-error-watchdog.json` (ينبّه الفريق على Slack وإيميل عند فشل أي Workflow؛ مش بيعيد المحاولة)
+
+📄 الدرس: [`docs/02-core-nodes.md`](docs/02-core-nodes.md)
+
+## Stage 3 — Data & Logic (21–30) ✅
+
+**GOAL: Control, Transform & Route Data**
+
+- [x] 21. Work with Data Expressions `{{ }}`
+- [ ] 22. Split Out (Separate Items)
+- [ ] 23. Aggregate (Combine Data)
+- [x] 24. Sort (Order Data)
+- [ ] 25. Limit (Keep First #)
+- [ ] 26. Remove Duplicates
+- [x] 27. Date & Time Transformation
+- [x] 28. Summarize (Combine Data)
+- [x] 29. Filter, Sort & Limit
+- [x] 30. Code Node — منفَّذة في Workflow 03 (Code — Aggregate Daily Leads)
+
+📄 الدرس: [`docs/03-data-logic.md`](docs/03-data-logic.md)
+
+## Stage 4 — Integrations (31–40) ✅
+
+**GOAL: Connect Your Favourite Tools**
+
+- [x] 31. Connect Google Workspace (Gmail, Sheets, Drive)
+- [x] 32. Gmail (Send/Read)
+- [x] 33. Google Sheets (Write/Read)
+- [ ] 34. Notion — غير منفَّذة في أي Workflow
+- [x] 35. Slack
+- [ ] 36. Airtable — غير منفَّذة في أي Workflow
+- [x] 37. Telegram
+- [x] 38. WhatsApp (via API)
+- [ ] 39. Shopify (via API) — غير منفَّذة في أي Workflow
+- [x] 40. Webhooks (Connect any app)
+
+📄 الدرس: [`docs/04-integrations.md`](docs/04-integrations.md)
+
+## Stage 5 — Workflows (41–50) ✅
+
+**GOAL: Build Real, Useful Workflows**
+
+- [x] 41. Plan a Workflow
+- [x] 42. Build Multi-Step Workflows
+- [x] 43. Use Branching Logic
+- [x] 44. Automate Data Collection
+- [ ] 45. Create Reusable Sub-Workflows — غير منفَّذة في أي Workflow
+- [x] 46. Schedule Workflows
+- [x] 47. Pass Data Between Nodes
+- [ ] 48. Handle Large Data — غير منفَّذة في أي Workflow
+- [x] 49. Workflow Templates
+- [x] 50. Test & Debug
+
+📄 الدرس: [`docs/05-workflows.md`](docs/05-workflows.md)
+
+## Stage 6 — Automations (51–60) ✅
+
+**GOAL: Automate Your Work & Save Time**
+
+- [x] 51. Lead Capture & CRM
+- [x] 52. Email Automation
+- [x] 53. Content Automation
+- [ ] 54. Social Media Posting — غير منفَّذة (Workflow 04 يتوقف عند الموافقة؛ لا يوجد نشر تلقائي)
+- [ ] 55. E-Commerce Automation — غير منفَّذة في أي Workflow
+- [x] 56. Notifications & Alerts
+- [x] 57. Data Sync (Between Apps)
+- [x] 58. Report & Summary Automation
+- [x] 59. Client Onboarding
+- [x] 60. Recurring Tasks
+
+📄 الدرس: [`docs/06-automations.md`](docs/06-automations.md)
+
+## Stage 7 — AI Workflows (61–70) ✅ — منفَّذة أغلبها (ما عدا 66–67)
+
+**GOAL: Build AI-Powered Automations**
+
+- [x] 61. Connect OpenAI / Claude / Gemini — منفَّذة في Workflows 01/04/05/07/08
+- [x] 62. AI Content Creation — منفَّذة في Workflow 04
+- [x] 63. Summarize & Extract Data — منفَّذة في Workflow 07
+- [x] 64. AI for Lead Qualification — ضمنيًا في Workflow 07 (يحدد الليدز المحتاجة متابعة؛ بلا عقدة Scoring مستقلة)
+- [x] 65. Auto-Reply to Messages (AI) — منفَّذة في Workflows 01/05/08
+- [ ] 66. AI Agent (Tools)
+- [ ] 67. Use AI as Chatbot
+- [x] 68. Use AI in Content — منفَّذة في Workflow 04
+- [x] 69. Build a Content Machine — منفَّذة في Workflow 04 (فورم → AI → Queue → موافقة)
+- [x] 70. AI Use Cases — Real-World Examples — الـ Workflows نفسها أمثلة حقيقية
+
+📄 الدرس: [`docs/07-ai-workflows.md`](docs/07-ai-workflows.md)
+
+## Stage 8 — Self-Hosting (71–80) ✅ — موثَّق وجاهز للإعداد (الدروس + `docker-compose.yml`؛ لم يُنشر VPS فعليًا بعد)
+
+**GOAL: Run n8n on Your Own Server**
+
+- [x] 71. Self-Host n8n (Why & When)
+- [x] 72. Set Up a VPS (Recommended)
+- [x] 73. Using Docker (Recommended)
+- [x] 74. Environment Variables (Configuration)
+- [x] 75. Reverse Proxy & Custom Domain
+- [x] 76. Backups & Updates
+- [x] 77. Security & Access Control
+- [x] 78. Custom Domains & SSL
+- [x] 79. Scaling for Higher Volume
+- [x] 80. Self-Host Checklist
+
+📄 الدرس: [`docs/08-self-hosting.md`](docs/08-self-hosting.md) + [`docs/self-hosting.md`](docs/self-hosting.md) — وملف `docker-compose.yml` جاهز في الريبو.
+
+## Stage 9 — Best Practices (81–90) 📚
+
+**GOAL: Build Reliable, Maintainable Automations**
+
+- [ ] 81. Plan Before You Build
+- [ ] 82. Use Clear Naming
+- [ ] 83. Keep Workflows Simple
+- [ ] 84. Handle Errors Properly
+- [ ] 85. Add Logs & Monitoring
+- [ ] 86. Secure Your Credentials
+- [ ] 87. Optimize for Speed
+- [ ] 88. Version & Change Management
+- [ ] 89. Team Collaboration
+- [ ] 90. Common Mistakes to Avoid
+
+📄 الدرس: [`docs/09-best-practices.md`](docs/09-best-practices.md)
+
+## Stage 10 — Power User (91–100) 📚
+
+**GOAL: Become an n8n Power User**
+
+- [ ] 91. Advanced Workflow Patterns
+- [ ] 92. Build Custom Nodes
+- [ ] 93. Use the n8n API
+- [ ] 94. Integrate with Python, SQL, etc.
+- [ ] 95. Automate Business Processes
+- [ ] 96. Build Internal Tools with n8n
+- [ ] 97. Performance Tuning
+- [ ] 98. Real-World Case Studies
+- [ ] 99. Scale & Manage in Production Level
+- [ ] 100. Share & Contribute to the n8n Community
+
+📄 الدرس: [`docs/10-power-user.md`](docs/10-power-user.md)
+
+---
+
+## Agency OS — نظام تشغيل الوكالة (2026-12-10)
+
+> مخطط كامل: [`docs/AGENCY-OS-BLUEPRINT.md`](docs/AGENCY-OS-BLUEPRINT.md) •
+> فرع العمل: `feature/agency-os-2026-12-10` (مبني محليًا على `main` المحلي `a750f91` —
+> الـ Rebase المحلي متعذّر من هذه الآلة؛ يُنشأ الفرع البعيد من `main` البعيد عبر محرر الويب).
+> الفكرة من لقطة SkillTree ("How 48 AI Agents Run A One-Person Company"):
+> 8 أقسام، 24 وكيلًا مسمّى على 3 مراحل، وطابور موافقة واحد عند المؤسس.
+
+- [x] **المرحلة 1 (مبنية — تحقق ثابت فقط، لم تُختبر حيًا):**
+  - [x] 10 — تقييم وتوجيه الليدز (`workflows/10-lead-scoring-routing.json` — LEAD)
+  - [x] 11 — مخطط تقويم محتوى أسبوعي (`workflows/11-content-calendar-planner.json` — MARKETING)
+  - [x] 12 — فرز البريد + مسودات رد (`workflows/12-inbox-triage.json` — INBOX)
+  - [x] 13 — مساعد صفحة د. منى: تعليقات + محادثة لجمع بيانات التواصل + إيميل فريق (`workflows/13-dr-mona-comment-reply-notify.json` — INBOX + LEAD)
+  - [x] مخطط كامل + قائمة وكلاء 24 وكيلًا (`docs/AGENCY-OS-BLUEPRINT.md`)
+- [x] **المرحلة 2 (بدأت — 14 مبني):** 14 موجّه البريد الاجتماعي (إنستغرام + يوتيوب → فريق الموديريتور/المبيعات) • [ ] 15 قصّاص فيديو • 16 باحث زوايا إعلانية • 17 حاجز مكالمات • 18 كاتب عروض • 19 مذكّر فواتير • 20 كاتب عقود • 21 مراقب مصاريف • 22 حارس تقويم • 23 مزامنة قاعدة المعرفة • 24 مجيب تذاكر دعم
+- [ ] **المرحلة 3 (أفكار):** محسّن أداء إعلانات • طالب تقييمات • مراقب مراجعات GBP (قراءة فقط) • مزامنة تقويم العيادة (طلبات فقط)
+
+**قواعد ثابتة:** إعادة استخدام Workflows 00–09 بلا تعديل • بوابة بشرية قبل أي نشر/إرسال/صرف • فصل المستأجرين (د. منى: 09 + 13 + 14 فقط، ببياناتها الخاصة) • لا نصيحة طبية — الطبي يُحوَّل لبشري (`NEEDS_HUMAN`) • الحجز عبر واتساب ‎+353 85 179 6263 هو طريق الحجز الإلكتروني الأساسي (الدكتورة نفسها تتواصل هناك) • إيميل الفريق في 13 يُرسل مباشرة للعنوانين معًا (الوكالة + د. منى)؛ وفي 14 يُرسل للوكالة فقط (`MODERATOR_TEAM_EMAIL`) — قرار منفصل.

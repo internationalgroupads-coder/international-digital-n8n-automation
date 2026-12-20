@@ -1,0 +1,423 @@
+{
+  "name": "02 — Meta Lead Ads → Sheets + WhatsApp (International Digital)",
+  "description": "REQUIRED CREDENTIALS: Google Sheets OAuth2, Gmail OAuth2. ENV: META_PAGE_ACCESS_TOKEN, META_WEBHOOK_VERIFY_TOKEN (set the same value in the Meta app webhook settings), WHATSAPP_API_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEAM_NUMBER, GOOGLE_SHEET_LEADS_ID, TEAM_ALERT_EMAIL. FLOW: Meta sends TWO kinds of requests to the same webhook path /webhook/meta-leads — (1) a GET verification request (hub.mode=subscribe, hub.verify_token, hub.challenge): the GET webhook node + IF node check the token against META_WEBHOOK_VERIFY_TOKEN and answer with hub.challenge (HTTP 200) or 403; (2) real lead events by POST: the POST webhook node → IF (real lead event?) → HTTP GET Meta Graph API for lead field_data → Edit Fields → Google Sheets append + WhatsApp template message to the team → Gmail alert. WhatsApp template 'new_lead_alert' — create it in Meta Business Manager first. No hardcoded secrets. WEBHOOK AUTH: the POST lead webhook requires header auth (X-Webhook-Secret — create the 'Webhook Header Auth' credential in the n8n UI). The GET verification webhook has NO header auth — Meta's verification GET carries no custom header, and the hub.verify_token check IS its auth. NOTE: X-Hub-Signature-256 HMAC verification is NOT done by n8n's webhook node and should be added (proxy or a verification step) before production. SECURITY (P2-4): the Graph API page token is sent as an Authorization: Bearer header, not in the URL query string, so it does not land in n8n/proxy logs. The Telegram bot token in workflow 06 stays in its URL because the Telegram API mandates it (log-retention minimisation is the mitigation). TEMPLATE NOTE (P2-8): the WhatsApp template object now carries an explicit empty components array — the workflow passes no template parameters, so the approved 'new_lead_alert' template must have no variables; if it ever gains variables, fill components with the real parameter values or the call will fail. Whether the approved template has variables is UNVERIFIED until a live send.",
+  "nodes": [
+    {
+      "id": "webhook-—-meta-lead-ads",
+      "name": "Webhook — Meta Lead Ads",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meta-leads",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Webhook Header Auth — create in n8n UI (header X-Webhook-Secret, value = WEBHOOK_SECRET)"
+        }
+      },
+      "webhookId": "eba9186a-74dd-4e72-b586-3e1049049ede"
+    },
+    {
+      "id": "if-—-real-lead?",
+      "name": "IF — Real Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body.entry ? true : false }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-—-fetch-lead-details-(meta-graph-api)",
+      "name": "HTTP — Fetch Lead Details (Meta Graph API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        220
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v21.0/{{ $json.body.entry[0].changes[0].value.leadgen_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.META_PAGE_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "edit-fields-—-lead-data",
+      "name": "Edit Fields — Lead Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        900,
+        220
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "name",
+              "value": "={{ $json.field_data?.find(f => f.name === 'full_name')?.values?.[0] || '' }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $json.field_data?.find(f => f.name === 'phone_number')?.values?.[0] || '' }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.field_data?.find(f => f.name === 'email')?.values?.[0] || '' }}"
+            },
+            {
+              "name": "service",
+              "value": "={{ $json.field_data?.find(f => f.name === 'service')?.values?.[0] || 'Meta Lead Ad' }}"
+            },
+            {
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "google-sheets-—-save-lead",
+      "name": "Google Sheets — Save Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        220
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "sheetName": "Meta Leads",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "phone": "={{ $json.phone }}",
+            "email": "={{ $json.email }}",
+            "service": "={{ $json.service }}",
+            "received_at": "={{ $json.received_at }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "http-—-whatsapp-notify-team",
+      "name": "HTTP — WhatsApp Notify Team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messaging_product",
+              "value": "whatsapp"
+            },
+            {
+              "name": "to",
+              "value": "={{ $env.WHATSAPP_TEAM_NUMBER }}"
+            },
+            {
+              "name": "type",
+              "value": "template"
+            },
+            {
+              "name": "template",
+              "value": "={{ {name: 'new_lead_alert', language: {code: 'en'}, components: []} }}"
+            }
+          ]
+        },
+        "options": {},
+        "specifyBody": "keypair"
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "gmail-—-alert-team",
+      "name": "Gmail — Alert Team",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=New Meta Lead: {{ $('Edit Fields — Lead Data').item.json.name }} — {{ $('Edit Fields — Lead Data').item.json.service }}",
+        "emailType": "text",
+        "message": "=New lead from Meta Lead Ads.\nName: {{ $('Edit Fields — Lead Data').item.json.name }}\nPhone: {{ $('Edit Fields — Lead Data').item.json.phone }}\nService: {{ $('Edit Fields — Lead Data').item.json.service }}\nTime: {{ $now.toISO() }}",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "webhook-meta-verification-get",
+      "name": "Webhook — Meta Verification (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "meta-leads",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "ec753e4a-edd0-4862-bb7d-a8a1705e88e4"
+    },
+    {
+      "id": "if-meta-verification",
+      "name": "IF — Meta Verification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        460,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "dateTime": [],
+          "number": [],
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.query['hub.mode'] }}",
+              "value2": "subscribe"
+            },
+            {
+              "operation": "equal",
+              "value1": "={{ $json.query['hub.verify_token'] }}",
+              "value2": "={{ $env.META_WEBHOOK_VERIFY_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "respond-hub-challenge",
+      "name": "Respond to Webhook — Hub Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        680,
+        20
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "respond-forbidden",
+      "name": "Respond to Webhook — Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        680,
+        140
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Verification failed",
+        "options": {
+          "responseCode": 403
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Meta Lead Ads": {
+      "main": [
+        [
+          {
+            "node": "IF — Real Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Real Lead?": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Fetch Lead Details (Meta Graph API)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP — Fetch Lead Details (Meta Graph API)": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields — Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Save Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP — WhatsApp Notify Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Save Lead": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Alert Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook — Meta Verification (GET)": {
+      "main": [
+        [
+          {
+            "node": "IF — Meta Verification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Meta Verification?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook — Hub Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook — Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

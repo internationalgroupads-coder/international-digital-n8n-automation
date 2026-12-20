@@ -1,0 +1,278 @@
+{
+  "name": "06 — New Client Onboarding Alert (International Digital)",
+  "description": "ADAPTED FOR THE AGENCY: the Mastery Map's 'new order' automation becomes new-client onboarding. REQUIRED CREDENTIALS: Gmail OAuth2. ENV: GOOGLE_SHEET_LEADS_ID, SLACK_WEBHOOK_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (Telegram optional — delete that node if unused). FLOW: Form trigger (client onboarding: name/company/email/phone/services/budget/markets) → Edit Fields → Google Sheets (Clients sheet) → three PARALLEL branches from the Sheets save: Slack alert (HTTP webhook) + Telegram alert (HTTP) + Gmail welcome email to the client. Parallel by design: a Slack or Telegram failure (both alert nodes have continueOnFail) cannot block the welcome email. No hardcoded secrets — webhook URL and bot token come from $env. ALERT PAYLOADS: Slack and Telegram now send valid JSON objects (Slack {text}, Telegram {chat_id, text}); Telegram uses $env.TELEGRAM_CHAT_ID as its destination chat.",
+  "nodes": [
+    {
+      "id": "form-—-new-client-onboarding",
+      "name": "Form — New Client Onboarding",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "formTitle": "New Client Onboarding — International Digital",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Client Name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Company",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Services Needed",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Monthly Budget",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Markets",
+              "fieldType": "dropdown",
+              "fieldOptions": [
+                {
+                  "option": "Egypt"
+                },
+                {
+                  "option": "Gulf"
+                },
+                {
+                  "option": "Europe"
+                },
+                {
+                  "option": "Worldwide"
+                }
+              ]
+            }
+          ]
+        },
+        "options": {},
+        "path": "new-client-onboarding"
+      },
+      "webhookId": "287edfde-be93-46cb-9b36-287563a6aa19"
+    },
+    {
+      "id": "edit-fields-—-client-data",
+      "name": "Edit Fields — Client Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "client_name",
+              "value": "={{ $json['Client Name'] }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $json.Company }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.Email }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $json.Phone }}"
+            },
+            {
+              "name": "services",
+              "value": "={{ $json['Services Needed'] }}"
+            },
+            {
+              "name": "budget",
+              "value": "={{ $json['Monthly Budget'] }}"
+            },
+            {
+              "name": "markets",
+              "value": "={{ $json.Markets }}"
+            },
+            {
+              "name": "onboarded_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "google-sheets-—-save-client",
+      "name": "Google Sheets — Save Client",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "sheetName": "Clients",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "client_name": "={{ $json.client_name }}",
+            "company": "={{ $json.company }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "services": "={{ $json.services }}",
+            "budget": "={{ $json.budget }}",
+            "markets": "={{ $json.markets }}",
+            "onboarded_at": "={{ $json.onboarded_at }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "http-—-slack-alert",
+      "name": "HTTP — Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "= {\"text\": \"New client onboarded: {{ $json.client_name }} ({{ $json.company }}) — Services: {{ $json.services }}, Markets: {{ $json.markets }}. Contact: {{ $json.email }} / {{ $json.phone }}\"}",
+        "options": {}
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "http-—-telegram-alert",
+      "name": "HTTP — Telegram Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        900,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "= {\"chat_id\": \"{{ $env.TELEGRAM_CHAT_ID }}\", \"text\": \"New client: {{ $json.client_name }} — {{ $json.services }} ({{ $json.markets }})\"}",
+        "options": {
+          "notes": "Optional: if Telegram is not used, delete this node and keep Slack only."
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "gmail-—-welcome-email",
+      "name": "Gmail — Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Edit Fields — Client Data').item.json.email }}",
+        "subject": "=Welcome to International Digital — {{ $('Edit Fields — Client Data').item.json.client_name }}",
+        "emailType": "text",
+        "message": "=Hello {{ $('Edit Fields — Client Data').item.json.client_name }},\n\nWelcome to International Digital — International Advertising Agency. Our team will contact you shortly to start your campaign.\n\nPhone: +201010528200\nEmail: internationalgroupads@gmail.com",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Form — New Client Onboarding": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields — Client Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Client Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Save Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Save Client": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP — Telegram Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gmail — Welcome Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

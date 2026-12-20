@@ -1,0 +1,478 @@
+{
+  "name": "04 — Content Create & Publish — with Human Approval (International Digital)",
+  "description": "REQUIRED CREDENTIALS: OpenAI API key (env OPENAI_API_KEY), Google Sheets OAuth2, Gmail OAuth2. ENV: GOOGLE_SHEET_CONTENT_ID, TEAM_ALERT_EMAIL. FLOW: Form trigger (topic/platform/language/notes) → OpenAI (draft caption + hashtags) → Google Sheets (Content Queue, status PENDING APPROVAL) → Gmail (approval request to the team) → Wait 24h (human-approval window) → Google Sheets (re-read the Content Queue) → IF (Status == APPROVED?) → Set (manual-publish checklist) → Google Sheets (log the outcome in the Content Log tab); rows still PENDING/REJECTED are logged as not-published and the execution ends. ⚠️ NO AUTO-POST: nothing is published automatically — a human reviews the draft and publishes manually (Instagram/LinkedIn). This is deliberate: approval before publishing is a team rule. The post-wait steps only prepare a publish checklist and log the outcome; publishing itself stays manual. NOTE: the queue read returns every row, so an APPROVED row whose Status is not changed to PUBLISHED after manual publishing will get a new checklist + log row on the next run — change Status to PUBLISHED after publishing. The Content Log tab must exist in the GOOGLE_SHEET_CONTENT_ID spreadsheet (columns: topic, platform, outcome, checked_at). MODEL: read from env OPENAI_MODEL (set it in .env to the latest OpenAI model your account supports — never hardcoded here). UNVERIFIED: the OpenAI output field (output/text/message.content/choices[0].message.content) is a fallback chain that MUST be confirmed on the first real n8n run (see TESTING.md) — do not trust it until then.",
+  "nodes": [
+    {
+      "id": "form-—-new-content-request",
+      "name": "Form — New Content Request",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "formTitle": "New Content Request — International Digital",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Topic",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Platform",
+              "fieldType": "dropdown",
+              "fieldOptions": [
+                {
+                  "option": "Instagram"
+                },
+                {
+                  "option": "LinkedIn"
+                },
+                {
+                  "option": "Facebook"
+                }
+              ]
+            },
+            {
+              "fieldLabel": "Language",
+              "fieldType": "dropdown",
+              "fieldOptions": [
+                {
+                  "option": "Arabic"
+                },
+                {
+                  "option": "English"
+                }
+              ]
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {},
+        "path": "new-content-request"
+      },
+      "webhookId": "f3a4a94f-61d0-4add-9d8d-42dc20a702bd"
+    },
+    {
+      "id": "openai-—-create-content",
+      "name": "OpenAI — Create Content",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are the content writer of International Advertising Agency. Write a short social post (caption + 5 hashtags max) in the requested language. No cure/guarantee claims, no invented prices, no patient names. Keep it professional and on-brand."
+            },
+            {
+              "role": "user",
+              "content": "=Topic: {{ $json.Topic }}. Platform: {{ $json.Platform }}. Language: {{ $json.Language }}. Notes: {{ $json.Notes }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "google-sheets-—-content-queue",
+      "name": "Google Sheets — Content Queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_CONTENT_ID }}",
+        "sheetName": "Content Queue",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "topic": "={{ $('Form — New Content Request').item.json.Topic }}",
+            "platform": "={{ $('Form — New Content Request').item.json.Platform }}",
+            "draft": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}",
+            "status": "PENDING APPROVAL",
+            "created_at": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-—-approval-request",
+      "name": "Gmail — Approval Request",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Content awaiting approval: {{ $('Form — New Content Request').item.json.Topic }}",
+        "emailType": "text",
+        "message": "=A new draft is waiting for HUMAN APPROVAL before any publishing.\nTopic: {{ $('Form — New Content Request').item.json.Topic }}\nPlatform: {{ $('Form — New Content Request').item.json.Platform }}\n\nDraft:\n{{ $('Google Sheets — Content Queue').item.json.draft }}\n\nApprove by changing Status to APPROVED in the Content Queue sheet — nothing is posted automatically.",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "wait-—-human-approval",
+      "name": "Wait — Human Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "amount": 24,
+        "unit": "hours",
+        "options": {
+          "notes": "HUMAN-APPROVAL STEP: this workflow STOPS here. Do NOT auto-post. A team member reviews the draft in the Content Queue sheet and publishes manually (or a second workflow reads APPROVED rows). Change this Wait node only after the approval process is agreed."
+        }
+      }
+    },
+    {
+      "id": "google-sheets-—-check-approval",
+      "name": "Google Sheets — Check Approval",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ],
+      "parameters": {
+        "operation": "read",
+        "sheetId": "={{ $env.GOOGLE_SHEET_CONTENT_ID }}",
+        "sheetName": "Content Queue",
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      },
+      "notes": "Re-reads the full Content Queue after the 24h wait. One item per row; the IF node checks each row's Status. Change an APPROVED row's Status to PUBLISHED after manual publishing so it is not re-processed."
+    },
+    {
+      "id": "if-—-approved?",
+      "name": "IF — Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.status === 'APPROVED' }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "set-—-manual-publish-checklist",
+      "name": "Set — Manual Publish Checklist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        200
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "topic",
+              "value": "={{ $json.topic }}"
+            },
+            {
+              "name": "platform",
+              "value": "={{ $json.platform }}"
+            },
+            {
+              "name": "draft",
+              "value": "={{ $json.draft }}"
+            },
+            {
+              "name": "publish_checklist",
+              "value": "=MANUAL PUBLISH ONLY — this node does NOT post anything. Checklist: 1) Open the draft in the Content Queue sheet. 2) Review the caption + hashtags (no cure/guarantee claims, no invented prices, no patient names). 3) Post it manually on {{ $json.platform }}. 4) Change the row's Status to PUBLISHED in the sheet."
+            },
+            {
+              "name": "outcome",
+              "value": "=APPROVED — CHECKLIST SENT (manual publish still required)"
+            },
+            {
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "MANUAL PUBLISH ONLY: prepares the publish checklist for an APPROVED draft. No node in this workflow posts to any platform."
+    },
+    {
+      "id": "if-—-still-pending-or-rejected?",
+      "name": "IF — Still Pending or Rejected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.status === 'PENDING' || $json.status === 'REJECTED' }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "set-—-approval-still-pending",
+      "name": "Set — Approval Still Pending",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        400
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "topic",
+              "value": "={{ $json.topic }}"
+            },
+            {
+              "name": "platform",
+              "value": "={{ $json.platform }}"
+            },
+            {
+              "name": "outcome",
+              "value": "={{ $json.status === 'REJECTED' ? 'REJECTED — NO PUBLISH' : 'STILL PENDING — NO PUBLISH' }}"
+            },
+            {
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Outcome for rows that are not APPROVED. Nothing is published for these rows."
+    },
+    {
+      "id": "google-sheets-—-log-approval-outcome",
+      "name": "Google Sheets — Log Approval Outcome",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_CONTENT_ID }}",
+        "sheetName": "Content Log",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "topic": "={{ $json.topic }}",
+            "platform": "={{ $json.platform }}",
+            "outcome": "={{ $json.outcome }}",
+            "checked_at": "={{ $json.checked_at }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      },
+      "notes": "Logs one outcome row per checked queue row into the Content Log tab (a separate tab, so log rows are never re-read as queue rows). Outcome rows are log records, not new drafts."
+    }
+  ],
+  "connections": {
+    "Form — New Content Request": {
+      "main": [
+        [
+          {
+            "node": "OpenAI — Create Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI — Create Content": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Content Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Content Queue": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Approval Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail — Approval Request": {
+      "main": [
+        [
+          {
+            "node": "Wait — Human Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait — Human Approval": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Check Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Check Approval": {
+      "main": [
+        [
+          {
+            "node": "IF — Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Approved?": {
+      "main": [
+        [
+          {
+            "node": "Set — Manual Publish Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF — Still Pending or Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set — Manual Publish Checklist": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Log Approval Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Still Pending or Rejected?": {
+      "main": [
+        [
+          {
+            "node": "Set — Approval Still Pending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Set — Approval Still Pending": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Log Approval Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

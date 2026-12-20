@@ -1,0 +1,24 @@
+# Secrets & local environment — NEVER commit these
+.env
+.env.local
+.env.*.local
+
+# n8n local data (if running n8n locally without Docker)
+.n8n/
+
+# Node / OS
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Logs / backups (keep backups OFF git — store them encrypted elsewhere)
+*.log
+backups/
+*.sql
+*.dump
+# Exception: the versioned migration schema is source code, not a backup dump.
+!n8n/*.sql

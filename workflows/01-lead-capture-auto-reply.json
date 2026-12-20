@@ -1,0 +1,233 @@
+{
+  "name": "01 — Lead Capture & Auto-Reply (International Digital)",
+  "description": "REQUIRED CREDENTIALS: Gmail OAuth2 (Gmail — Draft Reply), Google Sheets OAuth2 (Save Lead), OpenAI API key (env OPENAI_API_KEY). ENV: GOOGLE_SHEET_LEADS_ID. FLOW: Webhook (POST /new-lead from website form) → Edit Fields (normalize name/email/phone/service/message + received_at via {{ $now }}) → OpenAI (draft a short reply in the lead's language) → Gmail (create a DRAFT — a human must review and send it) → Google Sheets (append the lead). This is the Example Workflow from the n8n Mastery Map: Webhook → Edit Fields → OpenAI → Gmail → Google Sheets. No hardcoded secrets — use n8n credentials and {{$env.VAR}}. MODEL: read from env OPENAI_MODEL (set it in .env to the latest OpenAI model your account supports — never hardcoded here). DRAFT MODE: AI drafts are NOT sent automatically; a human must review and send each draft from Gmail. WEBHOOK AUTH: the webhook requires header auth (X-Webhook-Secret, value = WEBHOOK_SECRET — create the 'Webhook Header Auth' credential in the n8n UI). UNVERIFIED: the OpenAI output field (output/text/message.content/choices[0].message.content) is a fallback chain that MUST be confirmed on the first real n8n run (see TESTING.md) — do not trust it until then.",
+  "nodes": [
+    {
+      "id": "webhook-—-new-lead",
+      "name": "Webhook — New Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "Webhook Header Auth — create in n8n UI (header X-Webhook-Secret, value = WEBHOOK_SECRET)"
+        }
+      },
+      "webhookId": "3052321f-20b6-42e4-87eb-022eb7346141"
+    },
+    {
+      "id": "edit-fields-—-normalize-lead",
+      "name": "Edit Fields — Normalize Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "name",
+              "value": "={{ $json.body.name }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.body.email }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $json.body.phone }}"
+            },
+            {
+              "name": "service",
+              "value": "={{ $json.body.service }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.body.message }}"
+            },
+            {
+              "name": "source",
+              "value": "={{ $json.body.source || 'website' }}"
+            },
+            {
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "openai-—-write-reply",
+      "name": "OpenAI — Write Reply",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are the assistant of International Advertising Agency (International Digital). Reply in the lead's language (Arabic or English). Be short, warm and professional. Services: Google Ads, Meta Ads, TikTok, Snapchat, SEO, Web Design, Visual Identity, Online Strategy. Markets: Egypt, Gulf, Europe, Worldwide. Phone: +201010528200. Never invent prices or promises."
+            },
+            {
+              "role": "user",
+              "content": "=New lead: {{ $json.name }} is interested in {{ $json.service }}. Their message: {{ $json.message }}. Write a reply email body (max 120 words)."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "gmail-—-send-email",
+      "name": "Gmail — Draft Reply (Human Review Required)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "sendTo": "={{ $('Edit Fields — Normalize Lead').item.json.email }}",
+        "subject": "=Thank you {{ $('Edit Fields — Normalize Lead').item.json.name }} — International Digital",
+        "emailType": "text",
+        "message": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "google-sheets-—-save-lead",
+      "name": "Google Sheets — Save Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "sheetName": "Leads",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $('Edit Fields — Normalize Lead').item.json.name }}",
+            "email": "={{ $('Edit Fields — Normalize Lead').item.json.email }}",
+            "phone": "={{ $('Edit Fields — Normalize Lead').item.json.phone }}",
+            "service": "={{ $('Edit Fields — Normalize Lead').item.json.service }}",
+            "message": "={{ $('Edit Fields — Normalize Lead').item.json.message }}",
+            "source": "={{ $('Edit Fields — Normalize Lead').item.json.source }}",
+            "received_at": "={{ $('Edit Fields — Normalize Lead').item.json.received_at }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — New Lead": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields — Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "OpenAI — Write Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI — Write Reply": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Draft Reply (Human Review Required)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail — Draft Reply (Human Review Required)": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Save Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

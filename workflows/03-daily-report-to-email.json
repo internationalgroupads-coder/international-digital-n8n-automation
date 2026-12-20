@@ -1,0 +1,268 @@
+{
+  "name": "03 — Daily Business Report to Email (International Digital)",
+  "description": "REQUIRED CREDENTIALS: Gmail OAuth2, Google Sheets OAuth2. ENV: GOOGLE_SHEET_LEADS_ID, GOOGLE_SHEET_REPORT_ID, TEAM_ALERT_EMAIL, META_AD_ACCOUNT_ID, META_PAGE_ACCESS_TOKEN (only for the optional Meta insights branch). FLOW: Schedule trigger (daily 09:00 Africa/Cairo) → Google Sheets (read the Leads sheet — REAL data written by workflows 01 and 02) → Code (aggregate yesterday's leads: count, with phone/email, by service) → Edit Fields (report_date + summary) → Google Sheets (log the report in Daily Reports) → Gmail (daily business report to the team). OPTIONAL (disabled by default): the 'HTTP — Meta Ads Insights' node reads yesterday's spend/impressions/clicks/reach from the Meta Marketing API — enable it and connect it only after adding Meta Ads credentials; see workflows/README.md. No placeholder endpoints remain in this workflow.",
+  "nodes": [
+    {
+      "id": "schedule-—-daily-09:00",
+      "name": "Schedule — Daily 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        },
+        "trigger": {
+          "timezone": "Africa/Cairo"
+        }
+      }
+    },
+    {
+      "id": "google-sheets-read-leads",
+      "name": "Google Sheets — Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "operation": "read",
+        "options": {},
+        "sheetName": "Leads"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "code-aggregate-daily-leads",
+      "name": "Code — Aggregate Daily Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Aggregate all Leads rows into ONE daily summary item.\n// Rows come from the Leads sheet (written by workflows 01 and 02\n// with an ISO received_at). Rows without received_at are counted\n// in the totals (they predate the received_at field).\nconst items = $input.all();\nconst yesterday = $now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\nlet totalAll = 0;\nlet totalYesterday = 0;\nlet withPhone = 0;\nlet withEmail = 0;\nconst byService = {};\nfor (const item of items) {\n  const row = item.json || {};\n  totalAll++;\n  const received = String(row.received_at || '').slice(0, 10);\n  if (received && received !== yesterday) continue;\n  totalYesterday++;\n  if (row.phone) withPhone++;\n  if (row.email) withEmail++;\n  const service = row.service || 'Unknown';\n  byService[service] = (byService[service] || 0) + 1;\n}\nreturn [{ json: { report_date: yesterday, total_leads_all: totalAll, total_leads: totalYesterday, with_phone: withPhone, with_email: withEmail, by_service: byService } }];\n"
+      }
+    },
+    {
+      "id": "edit-fields-—-report-summary",
+      "name": "Edit Fields — Report Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "report_date",
+              "value": "={{ $json.report_date }}"
+            },
+            {
+              "name": "total_leads",
+              "value": "={{ $json.total_leads }}"
+            },
+            {
+              "name": "total_leads_all",
+              "value": "={{ $json.total_leads_all }}"
+            },
+            {
+              "name": "with_phone",
+              "value": "={{ $json.with_phone }}"
+            },
+            {
+              "name": "with_email",
+              "value": "={{ $json.with_email }}"
+            },
+            {
+              "name": "by_service",
+              "value": "={{ JSON.stringify($json.by_service) }}"
+            },
+            {
+              "name": "summary",
+              "value": "={{ JSON.stringify($json) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "google-sheets-—-log-report",
+      "name": "Google Sheets — Log Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_REPORT_ID }}",
+        "sheetName": "Daily Reports",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report_date": "={{ $json.report_date }}",
+            "summary": "={{ $json.summary }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-—-daily-business-report",
+      "name": "Gmail — Daily Business Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Daily Report — International Digital — {{ $('Edit Fields — Report Summary').item.json.report_date }}",
+        "emailType": "text",
+        "message": "=Daily business report for {{ $('Edit Fields — Report Summary').item.json.report_date }}.\n\nLeads yesterday (real data from the Leads sheet — no placeholder): {{ $('Edit Fields — Report Summary').item.json.total_leads }} total, {{ $('Edit Fields — Report Summary').item.json.with_phone }} with phone, {{ $('Edit Fields — Report Summary').item.json.with_email }} with email. Total leads in sheet: {{ $('Edit Fields — Report Summary').item.json.total_leads_all }}.\nBy service: {{ $('Edit Fields — Report Summary').item.json.by_service }}\n\nFull JSON: {{ $('Edit Fields — Report Summary').item.json.summary }}\n\n— International Digital Automation",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "http-meta-insights-optional",
+      "name": "HTTP — Meta Ads Insights (Optional — Disabled)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        480
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v21.0/act_{{ $env.META_AD_ACCOUNT_ID }}/insights?fields=spend,impressions,clicks,reach&date_preset=yesterday",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "notes": "OPTIONAL, DISABLED BY DEFAULT: reads yesterday's spend/impressions/clicks/reach from the Meta Marketing API. Enable (set disabled=false) and connect it into the chain ONLY after the Meta Ads credentials exist (META_AD_ACCOUNT_ID + META_PAGE_ACCESS_TOKEN in .env). See workflows/README.md. Token is sent as an Authorization: Bearer header, not in the URL (P2-4)."
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.META_PAGE_ACCESS_TOKEN }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule — Daily 09:00": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Code — Aggregate Daily Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Aggregate Daily Leads": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields — Report Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Report Summary": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Log Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Report": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Daily Business Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

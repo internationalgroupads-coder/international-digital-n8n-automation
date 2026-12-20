@@ -1,0 +1,506 @@
+{
+  "connections": {
+    "Webhook — Dr Mona Messenger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Extract Message",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Extract Message": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Medical Question?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Medical Question?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Handover Reply",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft General Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Handover Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Send Handover Reply",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Send Handover Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Handover",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft General Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Build Messenger Body",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Send Messenger Reply": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Conversation",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Webhook — Dr Mona Verification (GET)": {
+      "main": [
+        [
+          {
+            "node": "IF — Dr Mona Verification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Dr Mona Verification?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook — Hub Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook — Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code — Build Messenger Body": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Send Messenger Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "description": "REQUIRED CREDENTIALS: OpenAI API key (env OPENAI_API_KEY), Google Sheets OAuth2, Meta Page Access Token (env DRMONA_META_PAGE_ACCESS_TOKEN — from the Meta app for Dr Mona's Facebook Page, never pasted here). ENV: OPENAI_MODEL, DRMONA_GOOGLE_SHEET_ID, DRMONA_META_PAGE_ACCESS_TOKEN, DRMONA_META_WEBHOOK_VERIFY_TOKEN. TENANT SEPARATION: this workflow uses ONLY Dr Mona credentials — a separate Google Sheets credential/account and a separate Sheet (DRMONA_GOOGLE_SHEET_ID), and a separate Meta Page Access Token for Dr Mona's Page. It must NEVER share the agency's Sheet (GOOGLE_SHEET_LEADS_ID), agency Meta token, or agency Google credential. FLOW: Webhook POST /webhook/dr-mona-messenger (Messenger / Facebook Page) → Edit Fields (extract sender id + message text) → IF — Medical Question? (regex keyword check, English + Arabic: pain/diagnosis/treatment/dose/symptom words) → YES: fixed handover template only (a clinic team member will reply personally; booking via WhatsApp https://wa.me/353851796263 and email drmubarak@paintreatment.ie) → HTTP Send (Messenger Send API) → Sheets log flagged NEEDS_HUMAN. NO: OpenAI draft (general clinic info only — services, Dublin/Galway locations, hours 9 AM-5 PM, booking via WhatsApp/email/phone) → HTTP Send (Messenger Send API, draft + WhatsApp/email links) → Sheets log flagged AUTO_REPLY. RULES: (1) Templates only — no medical advice in any auto-reply, ever. (2) Any medical question hands over to a human immediately. (3) Booking is via the clinic only — no online booking exists. (4) Never invent prices, promises, results or availability. (5) Page Access Token from env only. ACTIVATION NEEDS: Page Access Token + Meta app webhook subscription for Dr Mona's Page (user must provide — never invented here) + a human on the clinic team to answer NEEDS_HUMAN rows in Sheets.",
+  "name": "09 — Dr Mona Page Auto-Reply (Messenger)",
+  "nodes": [
+    {
+      "id": "webhook-dr-mona-messenger",
+      "name": "Webhook — Dr Mona Messenger",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "dr-mona-messenger",
+        "responseMode": "onReceived"
+      },
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "webhookId": "77807d2a-4723-49d4-b08b-fbc51761869f"
+    },
+    {
+      "id": "edit-fields-extract-message",
+      "name": "Edit Fields — Extract Message",
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "sender",
+              "value": "={{ $json.body.entry?.[0]?.messaging?.[0]?.sender?.id || $json.body.sender?.id || $json.body.sender || 'unknown' }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.body.entry?.[0]?.messaging?.[0]?.message?.text || $json.body.message?.text || $json.body.message || '' }}"
+            },
+            {
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      },
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1
+    },
+    {
+      "id": "if-medical-question",
+      "name": "IF — Medical Question?",
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "dateTime": [],
+          "number": [],
+          "string": [
+            {
+              "operation": "regex",
+              "value1": "={{ $json.message.toLowerCase() }}",
+              "value2": "(pain|diagnos|treatment|treat|dose|dosage|symptom|hurt|ache|medicine|prescription|ألم|علاج|تشخيص|دواء|وجع|أعراض)"
+            }
+          ]
+        },
+        "options": {
+          "notes": "Keyword check (English + Arabic) for pain / diagnosis / treatment / dose / symptom words. True = medical question -> human handover. False = general clinic question -> AI draft reply. Booking questions go to the AI branch, which only shares the WhatsApp/email booking links."
+        }
+      },
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1
+    },
+    {
+      "id": "edit-fields-handover-reply",
+      "name": "Edit Fields — Handover Reply",
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "flag",
+              "value": "NEEDS_HUMAN"
+            },
+            {
+              "name": "reply",
+              "value": "Thank you for messaging Dr Mona Mubarak's clinic. A member of the clinic team will reply to you personally. For booking, you can also reach us directly on WhatsApp https://wa.me/353851796263 or by email drmubarak@paintreatment.ie. Clinic hours: 9 AM-5 PM."
+            }
+          ]
+        }
+      },
+      "position": [
+        900,
+        100
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1
+    },
+    {
+      "id": "http-send-handover-reply",
+      "name": "HTTP — Send Handover Reply",
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/me/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.DRMONA_META_PAGE_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "specifyBody": "json",
+        "jsonBody": "= { \"recipient\": { \"id\": \"{{ $('Edit Fields — Extract Message').item.json.sender }}\" }, \"message\": { \"text\": \"{{ $('Edit Fields — Handover Reply').item.json.reply }}\" } }",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "notes": "Messenger Send API — sends the fixed handover template (no medical content). Page Access Token comes from env DRMONA_META_PAGE_ACCESS_TOKEN only."
+        },
+        "sendBody": true
+      },
+      "position": [
+        1120,
+        100
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5
+    },
+    {
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — Dr Mona (service account, connect in n8n UI)"
+        }
+      },
+      "id": "sheets-log-handover",
+      "name": "Google Sheets — Log Handover",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "channel": "Messenger — Dr Mona page",
+            "flag": "={{ $('Edit Fields — Handover Reply').item.json.flag }}",
+            "message": "={{ $('Edit Fields — Extract Message').item.json.message }}",
+            "received_at": "={{ $('Edit Fields — Extract Message').item.json.received_at }}",
+            "reply": "={{ $('Edit Fields — Handover Reply').item.json.reply }}",
+            "sender": "={{ $('Edit Fields — Extract Message').item.json.sender }}"
+          }
+        },
+        "sheetId": "={{ $env.DRMONA_GOOGLE_SHEET_ID }}",
+        "operation": "append",
+        "options": {},
+        "sheetName": "Email Replies"
+      },
+      "position": [
+        1340,
+        100
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      },
+      "id": "openai-draft-general-reply",
+      "name": "OpenAI — Draft General Reply",
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "content": "You are the assistant of Dr Mona Mubarak, Chronic Pain Consultant (Dublin — Affidea Clinic Tallaght, and Galway Clinic, Suite 8, Doughiska). Reply in the sender's language (Arabic or English), short, warm and professional. You may ONLY give general clinic information: services (chronic pain care), locations (Dublin and Galway), hours (9 AM-5 PM), and booking via WhatsApp https://wa.me/353851796263, email drmubarak@paintreatment.ie, or phone +353 85 179 6263. NEVER diagnose, never recommend treatment, never mention a dose or medicine, never promise results, never invent prices or availability. If the message is a medical question, do NOT answer it — write only that the clinic team will reply personally.",
+              "role": "system"
+            },
+            {
+              "content": "=Incoming Messenger message from {{ $json.sender }}: {{ $json.message }}. Write a short reply (max 80 words) with general clinic info only. If it is a medical question, only say the clinic team will reply personally — do not answer the medical question.",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        900,
+        500
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Build the Messenger Send API request body as a plain object.\n// The HTTP node sends it via jsonBody = $json.body (object passthrough),\n// so AI-draft text containing quotes can never break JSON parsing.\nconst ai = $input.first().json;\nconst draft = ai.output || ai.message?.content || '';\nconst sender = $('Edit Fields — Extract Message').first().json.sender;\nconst text = draft + '\\n\\nBook via WhatsApp: https://wa.me/353851796263 • Email: drmubarak@paintreatment.ie';\nreturn [{ json: { body: { recipient: { id: sender }, message: { text } } } }];\n"
+      },
+      "id": "code-build-messenger-body",
+      "name": "Code — Build Messenger Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1010,
+        500
+      ]
+    },
+    {
+      "id": "http-send-messenger-reply",
+      "name": "HTTP — Send Messenger Reply",
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/me/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.DRMONA_META_PAGE_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "notes": "Messenger Send API — sends the AI draft plus the clinic WhatsApp/email booking links. Page Access Token comes from env DRMONA_META_PAGE_ACCESS_TOKEN only."
+        },
+        "sendBody": true
+      },
+      "position": [
+        1340,
+        500
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5
+    },
+    {
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — Dr Mona (service account, connect in n8n UI)"
+        }
+      },
+      "id": "sheets-log-conversation",
+      "name": "Google Sheets — Log Conversation",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "channel": "Messenger — Dr Mona page",
+            "flag": "AUTO_REPLY",
+            "message": "={{ $('Edit Fields — Extract Message').item.json.message }}",
+            "received_at": "={{ $('Edit Fields — Extract Message').item.json.received_at }}",
+            "reply": "={{ $('OpenAI — Draft General Reply').item.json.output || $('OpenAI — Draft General Reply').item.json.message.content }}",
+            "sender": "={{ $('Edit Fields — Extract Message').item.json.sender }}"
+          }
+        },
+        "sheetId": "={{ $env.DRMONA_GOOGLE_SHEET_ID }}",
+        "operation": "append",
+        "options": {},
+        "sheetName": "Email Replies"
+      },
+      "position": [
+        1560,
+        500
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dr-mona-messenger",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "dr-mona-verify-webhook",
+      "name": "Webhook — Dr Mona Verification (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        340
+      ],
+      "webhookId": "dr-mona-messenger-verify"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "dateTime": [],
+          "number": [],
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.query['hub.mode'] }}",
+              "value2": "subscribe"
+            },
+            {
+              "operation": "equal",
+              "value1": "={{ $json.query['hub.verify_token'] }}",
+              "value2": "={{ $env.DRMONA_META_WEBHOOK_VERIFY_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dr-mona-verify-if",
+      "name": "IF — Dr Mona Verification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "dr-mona-verify-ok",
+      "name": "Respond to Webhook — Hub Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "dr-mona-verify-no",
+      "name": "Respond to Webhook — Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        420
+      ]
+    }
+  ]
+}

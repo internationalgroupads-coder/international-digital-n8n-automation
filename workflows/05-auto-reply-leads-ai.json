@@ -1,0 +1,212 @@
+{
+  "name": "05 — AI Auto-Reply to Lead Emails (International Digital)",
+  "description": "REQUIRED CREDENTIALS: Gmail OAuth2 (trigger + draft), OpenAI API key (env OPENAI_API_KEY), Google Sheets OAuth2. ENV: GOOGLE_SHEET_LEADS_ID. FLOW: Gmail trigger (new inbox email matching inquiry keywords) → IF (ignore our own address) → OpenAI (draft a reply in the sender's language) → Gmail (create a DRAFT reply — a human must review and send it) → Google Sheets (log it). DRAFT MODE: this workflow now creates Gmail drafts only — a human must review and send each draft from Gmail; nothing is auto-sent. UNVERIFIED: draft-create threadId support must be confirmed at n8n import (the draft is created with threadId from the original email so the reply threads correctly — confirm in n8n before relying on it). MODEL: read from env OPENAI_MODEL (set it in .env to the latest OpenAI model your account supports — never hardcoded here). UNVERIFIED: the OpenAI output field (output/text/message.content/choices[0].message.content) is a fallback chain that MUST be confirmed on the first real n8n run (see TESTING.md) — do not trust it until then. POLLING TRADE-OFF: the Gmail trigger polls everyMinute — ~1,440 Gmail API polls/day and one execution per poll with new mail, traded for ~1-minute reply latency. For this low-volume inbox every 5 minutes is recommended; keep 1 minute only when reply speed matters. The interval is an operator choice — change pollTimes.mode in the trigger node; nothing else in this workflow depends on it. The interval itself was NOT changed here.",
+  "nodes": [
+    {
+      "id": "gmail-—-new-lead-email",
+      "name": "Gmail — New Lead Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "newer_than:1d subject:(inquiry OR quote OR price OR استفسار OR عرض سعر)"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      },
+      "notes": "Polls the inbox every minute (pollTimes.mode everyMinute): ~1,440 Gmail API polls/day. Recommended: every 5 minutes for a low-volume inbox; 1 minute only when reply speed matters. Operator choice — change pollTimes.mode, not the rest of the workflow."
+    },
+    {
+      "id": "if-—-is-it-a-lead?",
+      "name": "IF — Is It a Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.from?.value?.[0]?.address || '' }}",
+              "operation": "notContains",
+              "value2": "internationalgroupads@gmail.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "openai-—-draft-reply",
+      "name": "OpenAI — Draft Reply",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "resource": "text",
+        "operation": "message",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are the assistant of International Advertising Agency. Draft a reply in the sender's language. Short, warm, professional. Services: Google Ads, Meta Ads, TikTok, Snapchat, SEO, Web Design, Visual Identity, Online Strategy. Phone +201010528200. Never invent prices."
+            },
+            {
+              "role": "user",
+              "content": "=Subject: {{ $json.subject }}\nBody: {{ $json.text || $json.snippet }}\nWrite a reply draft (max 120 words)."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "gmail-—-send-reply",
+      "name": "Gmail — Draft Reply (Human Review Required)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "sendTo": "={{ $('Gmail — New Lead Email').item.json.from.value[0].address }}",
+        "subject": "=Re: {{ $('Gmail — New Lead Email').item.json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}",
+        "options": {
+          "threadId": "={{ $('Gmail — New Lead Email').item.json.threadId }}"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "google-sheets-—-log-reply",
+      "name": "Google Sheets — Log Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "={{ $env.GOOGLE_SHEET_LEADS_ID }}",
+        "sheetName": "Email Replies",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "from": "={{ $('Gmail — New Lead Email').item.json.from.value[0].address }}",
+            "subject": "={{ $('Gmail — New Lead Email').item.json.subject }}",
+            "replied_at": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail — New Lead Email": {
+      "main": [
+        [
+          {
+            "node": "IF — Is It a Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF — Is It a Lead?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI — Draft Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "OpenAI — Draft Reply": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Draft Reply (Human Review Required)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail — Draft Reply (Human Review Required)": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Log Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

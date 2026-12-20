@@ -1,0 +1,136 @@
+{
+  "name": "00 — Error Watchdog (International Digital)",
+  "description": "ERROR WATCHDOG: fires on ANY failed workflow execution (Error Trigger) and ALERTS the team — it never retries anything. FLOW: Error Trigger → Edit Fields (extract workflow name / error message / execution id / failed node from the trigger payload) → Slack alert (HTTP webhook, $env.SLACK_WEBHOOK_URL) + Gmail alert (to $env.TEAM_ALERT_EMAIL) in parallel. REQUIRED CREDENTIALS: Gmail OAuth2. ENV: SLACK_WEBHOOK_URL, TEAM_ALERT_EMAIL. SETUP (do this in the n8n UI after import): (1) import this workflow, (2) connect the Gmail credential, (3) set this workflow ACTIVE — an Error Trigger workflow only fires while it is active. It only ALERTS: it never retries a failed execution, never re-sends a customer message, and never exposes credentials in the alert. No hardcoded secrets.",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "workflow_name",
+              "value": "={{ $json.workflow?.name || 'unknown workflow' }}"
+            },
+            {
+              "name": "error_message",
+              "value": "={{ $json.execution?.error?.message || $json.execution?.error || 'unknown error' }}"
+            },
+            {
+              "name": "execution_id",
+              "value": "={{ $json.execution?.id || '' }}"
+            },
+            {
+              "name": "failed_node",
+              "value": "={{ $json.execution?.lastNodeExecuted || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "edit-fields-—-error-details",
+      "name": "Edit Fields — Error Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "notes": "Extracts workflow name / error message / execution id / failed node from the Error Trigger payload."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "= {\"text\": \"n8n workflow FAILED: {{ $json.workflow_name }} (execution {{ $json.execution_id }}, node {{ $json.failed_node }}) — {{ $json.error_message }}\"}",
+        "options": {}
+      },
+      "id": "http-—-slack-alert",
+      "name": "HTTP — Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        200
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=n8n workflow FAILED: {{ $('Edit Fields — Error Details').item.json.workflow_name }}",
+        "emailType": "text",
+        "message": "=A workflow execution failed.\n\nWorkflow: {{ $('Edit Fields — Error Details').item.json.workflow_name }}\nExecution id: {{ $('Edit Fields — Error Details').item.json.execution_id }}\nFailed node: {{ $('Edit Fields — Error Details').item.json.failed_node }}\nError: {{ $('Edit Fields — Error Details').item.json.error_message }}\n\nThis alert never retries anything — open the failed execution in n8n to investigate.\n— International Digital Automation",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      },
+      "id": "gmail-—-alert-team",
+      "name": "Gmail — Alert Team",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        680,
+        400
+      ],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields — Error Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Error Details": {
+      "main": [
+        [
+          {
+            "node": "HTTP — Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gmail — Alert Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "International Digital"
+    }
+  ],
+  "pinData": {},
+  "versionId": 1
+}
