@@ -12,6 +12,8 @@
 
 ## 1) المهارات المثبّتة (Skills) — آمنة ومجانية
 
+> تحديث 2026-12-20: ثُبّتت فعليًا 11 مهارة وكالة (agency-ads، agency-ad-creative، agency-seo-audit، agency-ai-seo، agency-competitors، agency-copywriting، agency-cro، agency-social، agency-video، agency-impeccable، agency-ui-ux-pro-max) بالطريقة الآمنة: ملفات تعليمات وبيانات فقط، بلا سكربتات أو برامج، وبعد فحص أمني وإزالة أي ترويج مدفوع، مع قواعد الوكالة في مقدمة كل مهارة.
+
 المهارات ملفات تعليمات بصيغة `SKILL.md` (المعيار المفتوح
 [agentskills.io](https://agentskills.io/specification)): مجلد لكل مهارة،
 واجهة YAML فيها `name` + `description` إلزاميان، والجسم تعليمات Markdown.
@@ -88,6 +90,8 @@ name is: **the assistant (Muse) + agency skills + Agency OS (this repo) +
 n8n**.
 
 ## 1) Installed skills — safe and free
+
+> Update 2026-12-20: 11 agency skills actually installed (agency-ads, agency-ad-creative, agency-seo-audit, agency-ai-seo, agency-competitors, agency-copywriting, agency-cro, agency-social, agency-video, agency-impeccable, agency-ui-ux-pro-max) via the safe route: instruction/data files only, no scripts or binaries, after security review and removal of paid promotions, with agency rules prepended to each skill.
 
 Skills are `SKILL.md` instruction files (open
 [agentskills.io](https://agentskills.io/specification) format: one folder per
