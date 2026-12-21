@@ -765,6 +765,8 @@ email (static validation only).
 | MARKETING (جودة تصميم) | impeccable (128K★، Apache-2.0) + ui-ux-pro-max (165K★، MIT) | مثبّتة كمهارات وكالة |
 | OPS+FINANCE / التشغيل | n8n-mcp (~23K★، MIT) — بناء وتصحيح Workflows مباشرة | مخطط — بعد استضافة n8n الحية فقط، بمفتاح محلي محدود |
 | KNOWLEDGE / INBOX / LEAD | ذاكرة المساعد + بحثه الاجتماعي/المتصفح الحالي | يعمل — لا حاجة لأدوات ذاكرة/كشط خارجية |
+| MARKETING (قصّاص الفيديو #3) | OpenShorts (10,743★، MIT) — مهارة `agency-openshorts` | مهارة تعليمية مثبّتة 2026-12-21 بالطريقة الآمنة؛ التشغيل ينتظر استضافة/مفتاح أو خطة معتمدة من $12/شهر |
+| MARKETING / OPS | Cropus AutoPILOT ($29/شهر Starter) + GPT-6.3 Astra (API $8/$40) + Postiz/Umami/MoneyPrinterTurbo | مراقبة/قرار مالك — بحث 2026-12-21 في `AGENCY-AI-TOOLS.md` §5؛ لا حسابات ولا دفع بلا موافقة |
 
 مرفوض صراحة: Agent-Reach (كشط بجلستك المسجلة — خطر تقييد حسابات)، OpenClaw
 (تكرار للمساعد بمخاطر أمان)، MemPalace (تكرار للذاكرة). النجوم العالية ليست
