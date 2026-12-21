@@ -1,7 +1,7 @@
 # AGENCY-AI-TOOLS.md — طبقة أدوات الذكاء الاصطناعي للوكالة
 
 > **International Advertising Agency — Agency OS**
-> آخر تحديث: 2026-12-20 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
+> آخر تحديث: 2026-12-21 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
 
 هذه الوثيقة تصف طبقة الأدوات الذكية التي تعمل فوق Agency OS: مهارات (Skills) داخل
 المساعد، وأتمتة n8n، وقواعد الأمان. لا توجد "أداة واحدة جاهزة" تجمع كل شيء —
@@ -78,11 +78,29 @@
   الأقل). الترقية إلى v3 خطوة مقصودة بعد Migration Report نظيف واختبار staging
   ونسخة احتياطية مجرّبة الاستعادة — ليست الآن.
 
+## 5) بحث 2026-12-21 — Cropus / Astra 6.3 / AutoPILOT + أدوات إضافية
+
+طلب المالك بعد ريل من cropus.ai: «Astra 6.3 + AutoPILOT = 9 Agents» و«Claim
+your free usage». التحقق من المواقع الرسمية والمستودعات نفسها، لا من الريل:
+
+| الأداة | ما هي فعلًا | السعر / المجاني | الحكم |
+|---|---|---|---|
+| **Cropus AI + AutoPILOT** | خدمة SaaS مغلقة (مشغّل فردي مسجل في إسرائيل حسب شروطها) تصنع Shorts بلا وجه (سيناريو/صوت/مرئيات/مونتاج) وتقصّ فيديو طويلًا إلى Shorts وتجدول النشر؛ AutoPILOT هو وكيلها الداخلي الواحد — لا توثيق رسمي لـ«9 وكلاء» ولا مستودع GitHub ولا MCP/API عام موثّق وُجد. تصدير 1080p بلا علامة مائية للخطط المدفوعة فقط | حساب مجاني بكريدت تقديري قابل للسحب في أي وقت؛ Lite ‏$5/شهر (89 كريدت، قصّ فقط)، Starter ‏$29 (600 كريدت ≈ 9 فيديوهات قصيرة)، Plus ‏$69 (1,500)، Pro ‏$129 (3,000)؛ بلا استرداد | **مراقبة/قرار مالك** — لا تُثبَّت ولا يُفتح حساب ولا يُدفع بلا موافقة صريحة بخطة مسماة. تتداخل مع قصّاص الفيديو #3 وKling/Higgsfield، وربط قناة يوتيوب بها يعني منح طرف ثالث صلاحية نشر |
+| **Astra 6.3** | **GPT-6.3 Astra** من OpenAI (أُطلق 2026-12-11): نموذج رائد بفهم صوت/فيديو أصلي ووضع persistent؛ ليس أداة قابلة للتثبيت ولا مجانيًا | ChatGPT Plus فأعلى، أو API ‏$8/$40 لكل مليون توكن (إدخال/إخراج) | **قرار مالك** — Workflows تقرأ `OPENAI_MODEL` أصلًا، فيمكن نظريًا ضبطه على `gpt-6.3-astra` عند توفر مفتاح وفوترة OpenAI؛ لا تغيير ولا مفتاح بلا موافقة، وانتبه لتكلفة التوكن |
+| **OpenShorts** | [mutonby/openshorts](https://github.com/mutonby/openshorts) — 10,743 نجمة، MIT، آخر دفع 2026-12-20: قصّ فيديو طويل إلى 9:16 بكابشن وتتبع وجه + MCP/REST ونشر اختياري | استضافة ذاتية مجانية (جهاز مناسب + مفتاح Gemini الخاص)؛ مستضاف: 20 دقيقة/شهر مجانًا بعلامة مائية، مدفوع من $12/شهر | **مُعتمد جزئيًا** — ثُبّتت مهارة `agency-openshorts` بالطريقة الآمنة (Markdown فقط، بلا كود/حساب/مفتاح) لقصّاص الفيديو #3؛ التشغيل الفعلي ينتظر قرار الاستضافة/المفتاح أو خطة مدفوعة معتمدة |
+| **Postiz** | [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app) — 44,271 نجمة، AGPL-3.0، نشط: جدولة ونشر وتحليلات لـ30+ شبكة + MCP/API | استضافة ذاتية مجانية (خادم + تطبيقات مطوّر واعتمادات كل شبكة قد تأخذ أسابيع)؛ سحابي من $29/شهر، بلا خطة مجانية | **مراقبة** — مفيد بعد الاستضافة، لكنه يكرر جزءًا من Meta Business Suite/n8n؛ لا تثبيت ولا حساب الآن |
+| **Umami** | [umami-software/umami](https://github.com/umami-software/umami) — 40,923 نجمة، MIT: تحليلات ويب بلا كوكيز | استضافة ذاتية مجانية؛ سحابي Hobby مجاني 100K حدث/شهر لموقع واحد، Pro ‏$20/شهر | **مراقبة** — GA4 يعمل أصلًا على موقع العيادة؛ لا إضافة تتبع لموقع حي بلا قائمة تغييرات معتمدة |
+| **MoneyPrinterTurbo** | [harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) — 150,113 نجمة، MIT: خط تجميع فيديو قصير من موضوع (سيناريو + لقطات مخزون + صوت + كابشن) يعمل محليًا | البرنامج مجاني؛ يحتاج مفاتيح LLM ولقطات (Pexels مجاني) أو بدائل محلية | **مراقبة** — مهارته الرسمية تأمر الوكيل بالتثبيت وتنفيذ سكربت وطلب مفاتيح بلا تأكيد، وهو ما تمنعه قواعدنا؛ لا تثبيت ولا تنفيذ بلا مراجعة كود وموافقة صريحة |
+
+الخلاصة: «المجاني» في الريل تجربة محدودة، لا تشغيل كامل. ما دخل فعليًا اليوم
+هو مهارة OpenShorts التعليمية فقط؛ كل ما عداها قرار مالك بسعر معلن أعلاه.
+
+
 ---
 
 # Agency AI Tools Layer (English)
 
-> **International Advertising Agency — Agency OS** · Updated 2026-12-20
+> **International Advertising Agency — Agency OS** · Updated 2026-12-21
 > (verified directly against the GitHub repos; star counts are real).
 
 There is no single ready-made all-in-one tool. The assembly under the agency
@@ -146,3 +164,21 @@ re-verify on the host before go-live). n8n v3 became the default on
 the 2.x line is in maintenance (security fixes until at least 2027-12-01).
 A v3 upgrade is a deliberate step after a clean Migration Report, staging
 test, and a restore-tested backup — not now.
+
+## 5) Research 2026-12-21 — Cropus / Astra 6.3 / AutoPILOT + more tools
+
+Owner request after a cropus.ai reel ("Astra 6.3 + AutoPILOT = 9 Agents",
+"Claim your free usage"). Verified against official sites/repos, not the reel:
+
+| Tool | What it really is | Price / free limits | Verdict |
+|---|---|---|---|
+| **Cropus AI + AutoPILOT** | Closed SaaS (sole proprietor registered in Israel per its terms): faceless Shorts (script/voice/visuals/edit), long-video clipping, scheduled posting. AutoPILOT is its single in-workspace agent — no official "9 agents" documentation, GitHub repo, or public MCP/API found. 1080p watermark-free export is paid-only | Free account with discretionary, withdrawable credits; Lite $5/mo (89 credits, clipping only), Starter $29 (600 credits ≈ 9 short videos), Plus $69 (1,500), Pro $129 (3,000); non-refundable | **Watch / owner decision** — no install, account, or payment without explicit named-plan approval. Overlaps Video Cutter #3 and Kling/Higgsfield; connecting a YouTube channel grants a third party publishing rights |
+| **Astra 6.3** | **GPT-6.3 Astra** by OpenAI (released 2026-12-11): flagship model, native audio/video understanding, persistent mode. Not installable, not free | ChatGPT Plus and up, or API $8/$40 per 1M input/output tokens | **Owner decision** — workflows already read `OPENAI_MODEL`, so `gpt-6.3-astra` is a config choice once an OpenAI key/billing exist; no change or key without approval, mind token cost |
+| **OpenShorts** | [mutonby/openshorts](https://github.com/mutonby/openshorts) — 10,743 stars, MIT, pushed 2026-12-20: long video → captioned 9:16 clips, face tracking, MCP/REST, optional publishing | Self-host free (suitable machine + own Gemini key); hosted 20 min/mo free watermarked, paid from $12/mo | **Partially adopted** — `agency-openshorts` skill installed via the safe route (Markdown only, no code/account/key) for Video Cutter #3; actually running it waits on hosting/key or an approved paid plan |
+| **Postiz** | [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app) — 44,271 stars, AGPL-3.0, active: scheduling/publishing/analytics for 30+ networks + MCP/API | Self-host free (server + per-network developer apps/approvals can take weeks); cloud from $29/mo, no free plan | **Watch** — useful after hosting, overlaps Meta Business Suite/n8n; no install or account now |
+| **Umami** | [umami-software/umami](https://github.com/umami-software/umami) — 40,923 stars, MIT: cookieless web analytics | Self-host free; cloud Hobby free 100K events/mo, 1 site; Pro $20/mo | **Watch** — GA4 already runs on the clinic site; no tracking added to a live site without an approved change list |
+| **MoneyPrinterTurbo** | [harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) — 150,113 stars, MIT: local topic→short-video assembly (script, stock footage, voice, captions) | Software free; needs LLM + footage keys (Pexels free) or local alternatives | **Watch** — its official skill tells agents to install, run a script, and request keys without confirmation, which our rules forbid; no install/execution without code review + explicit approval |
+
+Bottom line: the reel's "free" is a limited trial, not full operation. The
+only thing actually added today is the OpenShorts instruction skill;
+everything else is an owner decision at the prices above.
