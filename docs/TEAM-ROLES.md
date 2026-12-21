@@ -121,7 +121,10 @@
 ## 30) الموارد البشرية — Human Resources (HR)
 
 - **القسم:** ADMIN — وظيفة HR داخل الإدارة، لا قسم تاسع منفصل.
-- **الحالة:** **PLANNED** — لا Workflow أو حزمة تهيئة منفذة بعد.
+- **الحالة:** **READY** — حزمة التهيئة مبنية 2026-12-21
+  ([`HR-ONBOARDING-PACK.md`](HR-ONBOARDING-PACK.md): بطاقات أدوار،
+  مصفوفة صلاحيات L0–L3، قوائم تهيئة/تدريب/إنهاء، قالب سجل تسليم)؛
+  لا Workflow، والنسخ المملوءة تُحفظ خارج المستودع.
 - **المهمة:** تنظيم أدوار الفريق البشري والوكلاء: من يفعل ماذا؟ ما
   الصلاحيات؟ كيف يبدأ العضو الجديد؟ وكيف تُراجع الجودة والتدريب؟
 - **المهام اليومية عند التفعيل:** تحديث بطاقات الأدوار؛ تجهيز تهيئة عضو
@@ -131,8 +134,9 @@
   الصلاحيات، وخطط التدريب.
 - **المخرجات:** حزمة تهيئة، مصفوفة صلاحيات، خطة تدريب، سجل تسليم،
   وملخص احتياجات توظيف/تدريب.
-- **الأدوات المخططة:** حزمة HR Onboarding في المستودع، قوالب بطاقات أدوار،
-  وقائمة تحقق صلاحيات. لا أداة مدفوعة بلا اعتماد.
+- **الأدوات:** حزمة HR Onboarding في المستودع
+  ([`HR-ONBOARDING-PACK.md`](HR-ONBOARDING-PACK.md)) بقوالب بطاقات
+  أدوار ومصفوفة صلاحيات وقوائم تحقق. لا أداة مدفوعة بلا اعتماد.
 - **مؤشرات الأداء:** زمن تهيئة العضو الجديد، اكتمال الصلاحيات الصحيحة،
   نسبة التدريب المنجز، والأخطاء الناتجة عن غموض المسؤولية.
 - **البوابة البشرية:** المؤسس يعتمد التوظيف والأجور والصلاحيات الحساسة
@@ -344,7 +348,10 @@ permission to publish, send, or spend without its written human gate.
 ## 30) Human Resources (HR)
 
 - **Department:** ADMIN — an HR function inside Admin, not a ninth
-  department. **Status: PLANNED** — no workflow or onboarding pack built yet.
+  department. **Status: READY** — onboarding pack built 2026-12-21
+  ([`HR-ONBOARDING-PACK.md`](HR-ONBOARDING-PACK.md): role cards, L0–L3
+  permission matrix, onboarding/training/offboarding checklists,
+  handover-log template); no workflow, filled copies kept outside the repo.
 - **Mission:** organize human and agent roles: who does what, with which
   permissions, how a new member starts, and how quality/training are reviewed.
 - **Daily work when active:** maintain role cards; prepare onboarding;
@@ -353,8 +360,9 @@ permission to publish, send, or spend without its written human gate.
 - **Inputs → outputs:** role description, minimum necessary team work data,
   permission list and training plans → onboarding pack, permission matrix,
   training plan, handover log, and hiring/training needs summary.
-- **Planned tools:** HR onboarding pack in the repo, role-card templates,
-  permission checklist. No paid tool without approval.
+- **Tools:** HR onboarding pack in the repo
+  ([`HR-ONBOARDING-PACK.md`](HR-ONBOARDING-PACK.md)) with role-card
+  templates, permission matrix and checklists. No paid tool without approval.
 - **KPIs:** new-member onboarding time, correct-permission completeness,
   training completion, and errors caused by unclear ownership.
 - **Human gate:** Founder approves hiring, pay, sensitive permissions, and
