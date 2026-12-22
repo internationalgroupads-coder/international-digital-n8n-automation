@@ -147,8 +147,9 @@
 ## 31) موظف الأمن السيبراني — Cybersecurity Officer
 
 - **القسم:** OPS + FINANCE أساسًا، بخط تنسيق مع KNOWLEDGE.
-- **الحالة:** **ACTIVE — جزئيًا** — فحص الأسرار في CI وقواعد تثبيت
-  الإصدارات والاعتماد تعمل الآن؛ التدقيق الشهري الكامل مخطط.
+- **الحالة:** **ACTIVE** — فحص الأسرار في CI وقواعد تثبيت الإصدارات
+  والاعتماد تعمل الآن؛ أول تدقيق شهري اكتمل 2026-12-22
+  (`docs/SECURITY-AUDIT-2026-12.md` + `scripts/security-audit.py` في CI).
 - **المهمة:** منع تسرب الأسرار والبيانات، تقليل سطح الهجوم، والتأكد أن كل
   تغيير حي قابل للتراجع وموثق قبل تنفيذه.
 - **المهام اليومية:** مراجعة تنبيهات CI والأعطال؛ فحص الأسرار والصلاحيات؛
@@ -374,8 +375,9 @@ permission to publish, send, or spend without its written human gate.
 ## 31) Cybersecurity Officer
 
 - **Department:** OPS + FINANCE primary, dotted line to KNOWLEDGE.
-  **Status: ACTIVE — partial** — CI secret scanning, version pinning, and
-  approval rules work now; the full monthly audit is planned.
+  **Status: ACTIVE** — CI secret scanning, version pinning, and approval
+  rules work now; first monthly audit completed 2026-12-22
+  (`docs/SECURITY-AUDIT-2026-12.md` + `scripts/security-audit.py` in CI).
 - **Mission:** prevent secret/data leakage, reduce attack surface, and ensure
   every live change is documented and reversible before execution.
 - **Daily work:** review CI/failure alerts; check secrets/permissions;
