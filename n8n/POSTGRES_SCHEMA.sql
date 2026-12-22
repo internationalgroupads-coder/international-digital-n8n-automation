@@ -233,7 +233,7 @@ CREATE TABLE IF NOT EXISTS invitations (
 
 COMMENT ON TABLE invitations IS
     'Invitation-only account creation. NOTE: the owner invitation target '
-    'ahmedemail20003000@gmail.com is an invitation ONLY — this schema '
+    'the owner personal email (kept out of this public repo) is an invitation ONLY — this schema '
     'creates no account for that address and claims no verification of it. '
     'A row for that (or any) address is created ONLY when the owner sends '
     'an invitation through the app. No user row is seeded by this file.';

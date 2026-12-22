@@ -397,7 +397,7 @@ Messenger replies. No WhatsApp template or token is needed for workflow 09.
 - **MFA for admins:** mandatory for Super Administrator and Agency/Clinic
   Administrators (`SPEC ONLY` — not enforced anywhere yet).
 - **Owner invitation:** the designated admin/owner account target is
-  **ahmedemail20003000@gmail.com** — this is an **invitation target only**,
+  **the owner personal email (kept out of this public repo)** — this is an **invitation target only**,
   not a created, verified, or active account. Do not describe it as an
   existing user.
 - **No hardcoded passwords or tokens:** secrets live in `.env` (git-ignored)
@@ -531,7 +531,7 @@ been demonstrated on staging (§14).
 | B5 | No live monitoring / alerting; no backup or restore test | `PENDING` (§12, §13) |
 | B6 | Clinic confirmations outstanding: hours, locations, booking routes, who answers `NEEDS_HUMAN`, approval of any WordPress change | `PENDING_CLINIC_APPROVAL` |
 | B7 | WordPress findings from the read-only audit unfixed (brand misspelling in search results, "online booking" promise, stale clinic listings) | `PENDING_CLINIC_APPROVAL` — drafts only, no live edits |
-| B8 | No accounts / roles created; owner invitation to ahmedemail20003000@gmail.com is an invitation only | `SPEC ONLY` (§10) |
+| B8 | No accounts / roles created; owner invitation to the owner personal email (kept out of this public repo) is an invitation only | `SPEC ONLY` (§10) |
 | B9 | YouTube has no automation in this repo; performance tracking is manual | `PLANNED` — separate credentials + approval if ever built |
 | B10 | Workflow 03's Meta Insights node disabled; TikTok / Snapchat / GA4 / Google Ads integrations are placeholders in docs only | `PENDING_CREDENTIAL` — fill only the accounts actually connected |
 
