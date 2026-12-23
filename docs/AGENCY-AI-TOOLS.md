@@ -1,7 +1,7 @@
 # AGENCY-AI-TOOLS.md — طبقة أدوات الذكاء الاصطناعي للوكالة
 
 > **International Advertising Agency — Agency OS**
-> آخر تحديث: 2026-12-21 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
+> آخر تحديث: 2026-12-22 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
 
 هذه الوثيقة تصف طبقة الأدوات الذكية التي تعمل فوق Agency OS: مهارات (Skills) داخل
 المساعد، وأتمتة n8n، وقواعد الأمان. لا توجد "أداة واحدة جاهزة" تجمع كل شيء —
@@ -96,11 +96,27 @@ your free usage». التحقق من المواقع الرسمية والمست�
 هو مهارة OpenShorts التعليمية فقط؛ كل ما عداها قرار مالك بسعر معلن أعلاه.
 
 
+## 6) بحث 2026-12-22 — خرائط AI Engineer وتركيبات Claude Code
+
+طلب المالك بعد 4 صور (خارطة AI Engineer، 15 تركيبة Claude Code، لغات
+البرمجة، لغات التطبيقات الشهيرة). الخطة الكاملة:
+[`docs/AGENCY-TECH-STACK-PLAN.md`](AGENCY-TECH-STACK-PLAN.md). الخلاصة:
+خرائط تعلّم مهندس، لا قائمة شراء؛ تركيبات Claude Code مكافئها عندنا المساعد
++ المهارات + CI + n8n. ثُبّتت بالطريقة الآمنة (€0) ثلاث مهارات:
+`agency-playwright-qa` (microsoft/playwright-mcp ‏41,337★ Apache-2.0)،
+`agency-rag-knowledge` (qdrant/qdrant ‏36,140★ Apache-2.0)،
+`agency-sentry-monitoring` (getsentry/sentry ‏46,024★؛ مهارة أصلية).
+التالي بقرار مالك: Qdrant (مجاني/ذاتي)، Sentry Developer مجاني ثم Team
+‏$29/شهر، Context7 مجاني 1,000 طلب/شهر ثم Pro ‏$10/مقعد. مراقبة:
+Prometheus/Grafana/LangGraph/LlamaIndex/Obsidian/Notion/Linear/Vercel/
+Stripe/Figma/Evidently. مرفوض للوكالة: تدريب النماذج وMLOps وKubernetes.
+
+
 ---
 
 # Agency AI Tools Layer (English)
 
-> **International Advertising Agency — Agency OS** · Updated 2026-12-21
+> **International Advertising Agency — Agency OS** · Updated 2026-12-22
 > (verified directly against the GitHub repos; star counts are real).
 
 There is no single ready-made all-in-one tool. The assembly under the agency
@@ -182,3 +198,19 @@ Owner request after a cropus.ai reel ("Astra 6.3 + AutoPILOT = 9 Agents",
 Bottom line: the reel's "free" is a limited trial, not full operation. The
 only thing actually added today is the OpenShorts instruction skill;
 everything else is an owner decision at the prices above.
+
+## 6) Research 2026-12-22 — AI Engineer roadmaps + Claude Code combos
+
+Owner request after 4 screenshots (AI Engineer roadmap, 15 Claude Code
+combinations, programming languages, languages behind popular apps). Full
+plan: [`docs/AGENCY-TECH-STACK-PLAN.md`](AGENCY-TECH-STACK-PLAN.md).
+Bottom line: engineer learning maps, not a shopping list; Claude Code combos
+already map to assistant + skills + CI + n8n here. Installed via the safe
+route (€0): `agency-playwright-qa` (microsoft/playwright-mcp 41,337★
+Apache-2.0), `agency-rag-knowledge` (qdrant/qdrant 36,140★ Apache-2.0),
+`agency-sentry-monitoring` (getsentry/sentry 46,024★; original skill).
+Next, owner decision: Qdrant (free/self-host), Sentry Developer free then
+Team $29/mo, Context7 free 1,000 calls/mo then Pro $10/seat. Watch:
+Prometheus/Grafana/LangGraph/LlamaIndex/Obsidian/Notion/Linear/Vercel/
+Stripe/Figma/Evidently. Rejected for the agency: model training, MLOps,
+Kubernetes.
