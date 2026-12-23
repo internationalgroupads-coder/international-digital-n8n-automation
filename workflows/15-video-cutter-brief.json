@@ -1,0 +1,379 @@
+{
+  "name": "15 — Video Cutter Brief (Agency OS — MARKETING, role #3)",
+  "nodes": [
+    {
+      "id": "webhook-video-cutter-brief",
+      "name": "Webhook — Video Cutter Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "video-cutter-brief",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-brief",
+      "name": "Code — Validate + Normalize Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a video-cutter brief request (Agency OS role #3).\n// This workflow ONLY drafts clip proposals. It never cuts, renders or\n// publishes video: a human editor picks clips, cuts them (ffmpeg /\n// OpenShorts after the hosting decision) and publishes manually.\n// Hard gates enforced here, before any AI call:\n//  - source_url + title + transcript are required (no transcript = no\n//    invented timestamps or quotes).\n//  - submitter must attest no_patient_names_confirmed === true.\n//  - price / cure-promise / physiotherapy wording routes to NEEDS_HUMAN.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst source_url = String(body.source_url || '').trim();\nconst title = String(body.title || '').trim();\nconst transcript = String(body.transcript || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst platforms = String(body.platforms || 'youtube_shorts,facebook_reel,instagram_reel').trim();\nlet max_clips = parseInt(body.max_clips, 10);\nif (isNaN(max_clips)) max_clips = 5;\nmax_clips = Math.min(10, Math.max(1, max_clips));\nlet target_duration_sec = parseInt(body.target_duration_sec, 10);\nif (isNaN(target_duration_sec)) target_duration_sec = 30;\ntarget_duration_sec = Math.min(60, Math.max(15, target_duration_sec));\nconst problems = [];\nif (!['agency', 'dr_mona'].includes(tenant)) problems.push('tenant must be agency or dr_mona');\nif (!/^https?:\\/\\//.test(source_url)) problems.push('source_url must be an http(s) URL');\nif (!title) problems.push('title is required');\nif (transcript.length < 200) problems.push('transcript is required (min 200 chars) - timestamps are never invented');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nconst flags = [];\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nif (priceRe.test(transcript) || priceRe.test(title)) flags.push('price wording found');\nif (cureRe.test(transcript) || cureRe.test(title)) flags.push('cure/guarantee wording found');\nif (physioRe.test(transcript) || physioRe.test(title)) flags.push('physiotherapy wording found');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, source_url, title, transcript, language, platforms,\n  max_clips, target_duration_sec,\n  received_at: new Date().toISOString(),\n} }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-brief",
+      "name": "Gmail — Internal Alert: Invalid Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A video-cutter brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nTitle: {{ $json.title }}\nSource: {{ $json.source_url }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted, cut or published. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Video cutter: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a video-cutter brief contains wording that must be reviewed by a human before any clip proposal is drafted.\nFlags: {{ $json.human_flags }}\nTenant: {{ $json.tenant }}\nTitle: {{ $json.title }}\nSource: {{ $json.source_url }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made. Nothing was cut or published.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Video cutter: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-clips",
+      "name": "OpenAI — Draft Clip Proposals",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Video Cutter (Agency OS role #3, MARKETING) of International Advertising Agency. From the transcript of one long video, draft clip PROPOSALS only — you never cut, render or publish anything. Output a numbered list of at most the requested number of clips. For each clip give: (1) start/end timestamps ONLY if the transcript itself carries timestamps; otherwise write 'timestamp TBD by editor' and identify the segment by its opening words — never invent a timestamp or a quote. (2) A hook line for the first 2 seconds, taken from or faithful to the segment. (3) A caption draft in the requested language with 5-8 hashtags. (4) One line on why this segment works. Keep each clip near the requested target duration. Hard rules: never include patient names or anything that could identify a patient; never mention prices, discounts or offers; never promise a cure, a result or pain-free outcomes; never mention physiotherapy; never invent credentials, statistics or claims not in the transcript. If the tenant is dr_mona, end every caption draft with a reminder line: 'Add the standard medical disclaimer before publishing.' If the transcript contains patient-identifying details or clinical advice directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for human approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Tenant: {{ $json.tenant }}\nTitle: {{ $json.title }}\nSource: {{ $json.source_url }}\nLanguage: {{ $json.language }}\nPlatforms: {{ $json.platforms }}\nMax clips: {{ $json.max_clips }}\nTarget duration (seconds): {{ $json.target_duration_sec }}\nTranscript:\n{{ $json.transcript }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-proposals",
+      "name": "Edit Fields — Format Clip Proposals",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "={{ $('Code — Validate + Normalize Brief').item.json.tenant }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $('Code — Validate + Normalize Brief').item.json.title }}"
+            },
+            {
+              "name": "source_url",
+              "value": "={{ $('Code — Validate + Normalize Brief').item.json.source_url }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Code — Validate + Normalize Brief').item.json.language }}"
+            },
+            {
+              "name": "platforms",
+              "value": "={{ $('Code — Validate + Normalize Brief').item.json.platforms }}"
+            },
+            {
+              "name": "proposals",
+              "value": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-video-cutter",
+      "name": "Google Sheets — Log Clip Proposals",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $json.created_at }}",
+            "language": "={{ $json.language }}",
+            "platforms": "={{ $json.platforms }}",
+            "proposals": "={{ $json.proposals }}",
+            "source_url": "={{ $json.source_url }}",
+            "status": "={{ $json.status }}",
+            "tenant": "={{ $json.tenant }}",
+            "title": "={{ $json.title }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_VIDEO_CUTTER_ID }}",
+        "sheetName": "Video Cutter Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-proposals",
+      "name": "Gmail — Draft Proposals for Human Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "={{ $json.proposals }}\n\n—\nDRAFT clip proposals from the Video Cutter workflow (role #3) for: {{ $json.title }} ({{ $json.source_url }}). A human editor must choose the clips, cut them, add captions/disclaimer and publish manually. Nothing has been cut or published by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (video cutter, pending approval): {{ $json.title }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Video Cutter Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Clip Proposals",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Clip Proposals": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Clip Proposals",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Clip Proposals": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Clip Proposals",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Clip Proposals": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Proposals for Human Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
