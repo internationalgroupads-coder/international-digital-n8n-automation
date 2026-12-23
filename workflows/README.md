@@ -101,6 +101,15 @@
 **الإعداد:** في Meta App: اشترك في Webhooks لصفحة د. منى (Callback URL = `https://<n8n-host>/webhook/dr-mona-messenger`، و Page Access Token للصفحة). ENV: `DRMONA_META_PAGE_ACCESS_TOKEN` ،`DRMONA_META_WEBHOOK_VERIFY_TOKEN` ،`DRMONA_GOOGLE_SHEET_ID` ،`OPENAI_MODEL`. **فصل تام (Tenant Separation):** الـ Workflow ده بيستخدم بيانات د. منى بس — توكن ميتا منفصل، Verify Token منفصل، Google Sheet منفصل مملوك للعيادة، و Google Sheets Credential منفصل باسم "Google Sheets — Dr Mona" — ومبيشاركش أبدًا Sheet الليدز بتاع الوكالة (`GOOGLE_SHEET_LEADS_ID`) ولا توكن الوكالة (`META_PAGE_ACCESS_TOKEN`) ولا Credential الوكالة. فرع التحقق GET (`hub.challenge`) موجود زي Workflow 02 بالظبط، بس بتوكن التحقق الخاص بد. منى.
 **التفعيل يحتاج من المستخدم:** Page Access Token لصفحة د. منى + اشتراك Webhook في Meta App + إنسان من فريق العيادة يرد على صفوف `NEEDS_HUMAN` في Sheets. من غيرهم الـ Workflow ميتفعّلش — ومفيش أي قيمة من دي مخترعة هنا.
 
+## 15 — Video Cutter Brief (Agency OS — MARKETING, role #3)
+
+**الملف:** `15-video-cutter-brief.json`
+**الـ Trigger:** Webhook داخلي `POST /webhook/video-cutter-brief` (Header Auth).
+**العقد (10):** Webhook → Code (تحقق وتطبيع + فحص كلمات محظورة) → IF (بريف صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (يحتاج مراجعة بشرية؟ — سعر/وعد علاج/علاج طبيعي = تنبيه `NEEDS_HUMAN` بلا مسودة AI) → OpenAI (مسودة مقترحات قص: هوك أول ثانيتين + كابشن + هاشتاجات) → Edit Fields → Google Sheets (تبويب `Video Cutter Log`، حالة PENDING APPROVAL) → Gmail **مسودة** للمراجعة البشرية.
+**⚠️ بوابة بشرية:** الـ Workflow يقترح فقط — لا يقصّ ولا يرندر ولا ينشر أي فيديو. المحرر البشري يختار المقاطع ويقصّها (ffmpeg / OpenShorts بعد قرار الاستضافة) وينشر بنفسه. لا ترانسكريبت = لا مقترحات (لا طوابع زمنية مخترعة)، وإقرار المُرسل بعدم وجود أسماء مرضى (`no_patient_names_confirmed`) شرط أساسي.
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_VIDEO_CUTTER_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Video Cutter Log` (tenant, title, source_url, language, platforms, proposals, status, created_at).
+**الاختبار:** POST تجريبي `{"tenant":"agency","source_url":"https://…","title":"…","transcript":"…","no_patient_names_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا نشر). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-23؛ لم يُستورد على n8n حي بعد.
+
 ## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
 
 **الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
