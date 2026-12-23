@@ -40,6 +40,6 @@ jobs:
         run: python3 scripts/security-audit.py
 
       - name: Markdown lint (light)
-        uses: DavidAnson/markdownlint-cli2-action@v16
+        uses: DavidAnson/markdownlint-cli2-action@v25
         with:
           globs: "**/*.md"
