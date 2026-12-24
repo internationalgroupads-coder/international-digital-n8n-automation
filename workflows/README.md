@@ -110,6 +110,15 @@
 **الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_VIDEO_CUTTER_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Video Cutter Log` (tenant, title, source_url, language, platforms, proposals, status, created_at).
 **الاختبار:** POST تجريبي `{"tenant":"agency","source_url":"https://…","title":"…","transcript":"…","no_patient_names_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا نشر). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-23؛ لم يُستورد على n8n حي بعد.
 
+## 16 — Ad Angle Research (Agency OS — MARKETING, role #4)
+
+**الملف:** `16-ad-angle-research.json`
+**الـ Trigger:** Webhook داخلي `POST /webhook/ad-angle-research` (Header Auth).
+**العقد (10):** Webhook → Code (تحقق وتطبيع + فحص كلمات محظورة) → IF (بريف صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (يحتاج مراجعة بشرية؟ — سعر/خصم/وعد علاج/علاج طبيعي = تنبيه `NEEDS_HUMAN` بلا مسودة AI) → OpenAI (مسودة زوايا مرتبة بقوة دليل الجمهور: هوك أول ثانيتين + نص أساسي + فورمات + CTA + فحص مخاطر) → Edit Fields → Google Sheets (تبويب `Ad Angle Log`، حالة PENDING APPROVAL) → Gmail **مسودة** للمراجعة البشرية.
+**⚠️ بوابة بشرية:** الـ Workflow يقترح زوايا فقط — لا يطلق ولا يعدّل ولا يصرف على أي إعلان. الإنسان يراجع ويعتمد ويطلق بنفسه. لا إشارات جمهور (أسئلة/اعتراضات مُعاد صياغتها، 100 حرف على الأقل) = لا زوايا، وإقرارا المُرسل بعدم وجود أسماء مرضى (`no_patient_names_confirmed`) وبإعادة صياغة الإشارات بلا نص حرفي من عميل (`signals_paraphrased_confirmed`) شرطان أساسيان. الأسعار من المالك فقط ولا تُخترع هنا.
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_AD_ANGLES_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Ad Angle Log` (tenant, service, audience, market, language, angles, status, created_at).
+**الاختبار:** POST تجريبي `{"tenant":"agency","service":"…","audience":"…","audience_signals":"…","no_patient_names_confirmed":true,"signals_paraphrased_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إطلاق). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-24 (صالح/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
+
 ## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
 
 **الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
