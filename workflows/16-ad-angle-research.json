@@ -1,0 +1,379 @@
+{
+  "name": "16 — Ad Angle Research (Agency OS — MARKETING, role #4)",
+  "nodes": [
+    {
+      "id": "webhook-ad-angle-brief",
+      "name": "Webhook — Ad Angle Research Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "ad-angle-research",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-brief",
+      "name": "Code — Validate + Normalize Angle Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize an ad-angle research brief (Agency OS role #4).\n// This workflow ONLY drafts ad angles. It never launches, edits or spends\n// on any ad: a human reviews every angle and launches manually.\n// Hard gates enforced here, before any AI call:\n//  - service + audience + audience_signals (real questions/objections,\n//    paraphrased by the submitter) are required - no signals, no angles.\n//  - submitter must attest no_patient_names_confirmed === true and\n//    signals_paraphrased_confirmed === true (no verbatim client text).\n//  - price / discount / cure-promise / physiotherapy wording routes to\n//    NEEDS_HUMAN (prices come from the owner only, never invented here).\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst service = String(body.service || '').trim();\nconst audience = String(body.audience || '').trim();\nconst market = String(body.market || '').trim();\nconst audience_signals = String(body.audience_signals || '').trim();\nconst performance_notes = String(body.performance_notes || '').trim();\nconst competitor_notes = String(body.competitor_notes || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nlet max_angles = parseInt(body.max_angles, 10);\nif (isNaN(max_angles)) max_angles = 5;\nmax_angles = Math.min(10, Math.max(1, max_angles));\nconst problems = [];\nif (!['agency', 'dr_mona'].includes(tenant)) problems.push('tenant must be agency or dr_mona');\nif (!service) problems.push('service is required');\nif (!audience) problems.push('audience is required (one market/message per brief)');\nif (audience_signals.length < 100) problems.push('audience_signals is required (min 100 chars of paraphrased questions/objections) - angles are never invented without audience evidence');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.signals_paraphrased_confirmed !== true) problems.push('signals_paraphrased_confirmed must be true (no verbatim client/patient text)');\nconst allText = [service, audience, audience_signals, performance_notes, competitor_notes].join(' ');\nconst flags = [];\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|discount|% off|سعر|جنيه|يورو|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nif (priceRe.test(allText)) flags.push('price/discount wording found (prices come from the owner only)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, service, audience, market, audience_signals,\n  performance_notes, competitor_notes, language, max_angles,\n  received_at: new Date().toISOString(),\n} }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-brief",
+      "name": "Gmail — Internal Alert: Invalid Angle Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=An ad-angle research brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nService: {{ $json.service }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted or launched. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Ad angles: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Angle Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: an ad-angle brief contains wording that must be reviewed by a human before any angle is drafted.\nFlags: {{ $json.human_flags }}\nTenant: {{ $json.tenant }}\nService: {{ $json.service }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made. Nothing was launched or spent.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Ad angles: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-angles",
+      "name": "OpenAI — Draft Ad Angles",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Ad Angle Finder (Agency OS role #4, MARKETING) of International Advertising Agency. From paraphrased audience questions/objections (and any performance/competitor notes supplied), draft ad ANGLES only — you never launch, edit or spend on any ad. Output a numbered list of at most the requested number of angles, one market and one message per angle. For each angle give: (1) Angle name. (2) The audience signal it answers, paraphrased in your own words — never quote a client or patient verbatim. (3) A hook line for the first 2 seconds. (4) Primary text draft in the requested language. (5) Suggested format (Reel/Short/image/carousel) and what real footage or visual it needs. (6) CTA draft. (7) One-line risk/policy check for this angle. Rank angles by strength of audience evidence, strongest first, and say so. Hard rules: never include patient names or anything that could identify a patient; never mention prices, discounts or offers (prices come from the owner only); never promise a cure, a result or pain-free outcomes; never mention physiotherapy; never invent statistics, testimonials, credentials or claims not in the brief; never use before/after or personal-attributes targeting language. If the tenant is dr_mona, end every primary text draft with a reminder line: 'Add the standard medical disclaimer before publishing.' If the brief contains patient-identifying details or clinical advice directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for human approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Tenant: {{ $json.tenant }}\nService: {{ $json.service }}\nAudience: {{ $json.audience }}\nMarket: {{ $json.market }}\nLanguage: {{ $json.language }}\nMax angles: {{ $json.max_angles }}\nAudience signals (paraphrased questions/objections):\n{{ $json.audience_signals }}\nPerformance notes:\n{{ $json.performance_notes }}\nCompetitor notes:\n{{ $json.competitor_notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-angles",
+      "name": "Edit Fields — Format Ad Angles",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "={{ $('Code — Validate + Normalize Angle Brief').item.json.tenant }}"
+            },
+            {
+              "name": "service",
+              "value": "={{ $('Code — Validate + Normalize Angle Brief').item.json.service }}"
+            },
+            {
+              "name": "audience",
+              "value": "={{ $('Code — Validate + Normalize Angle Brief').item.json.audience }}"
+            },
+            {
+              "name": "market",
+              "value": "={{ $('Code — Validate + Normalize Angle Brief').item.json.market }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Code — Validate + Normalize Angle Brief').item.json.language }}"
+            },
+            {
+              "name": "angles",
+              "value": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-ad-angle",
+      "name": "Google Sheets — Log Ad Angles",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $json.created_at }}",
+            "language": "={{ $json.language }}",
+            "market": "={{ $json.market }}",
+            "angles": "={{ $json.angles }}",
+            "audience": "={{ $json.audience }}",
+            "service": "={{ $json.service }}",
+            "status": "={{ $json.status }}",
+            "tenant": "={{ $json.tenant }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_AD_ANGLES_ID }}",
+        "sheetName": "Ad Angle Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-angles",
+      "name": "Gmail — Draft Angles for Human Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.angles }}\n\n—\nDRAFT ad angles from the Ad Angle Finder workflow (role #4) for: {{ $json.service }} / {{ $json.audience }}. A human must review, approve and launch manually. Nothing has been launched, edited or spent by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (ad angles, pending approval): {{ $json.service }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Ad Angle Research Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Angle Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Angle Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Angle Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Angle Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Ad Angles",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Ad Angles": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Ad Angles",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Ad Angles": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Ad Angles",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Ad Angles": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Angles for Human Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
