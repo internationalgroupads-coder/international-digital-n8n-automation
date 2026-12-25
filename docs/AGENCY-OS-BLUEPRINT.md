@@ -87,7 +87,7 @@ Workflow 13 ملف منفصل بجانبه، وليس بديلًا عنه (ان�
 | # | الوكيل | الوظيفة | المحفّز | المدخلات → المخرجات | البوابة البشرية |
 |---|---|---|---|---|---|
 | 5 | **DM Replier — رادّ الرسائل** ✅ (08) | يرد على رسائل واتساب الواردة بمسودة AI | Webhook رسالة واردة | رسالة → رد + سجل | ساعات العمل فقط؛ الرد يرسله النظام بعد مسودة AI (مراجعة لاحقة في السجل) |
-| 6 | **Call Booker — حاجز المكالمات** 📋 (17) | يقترح مواعيد مكالمات من تقويم الفريق | طلب حجز / فورم | تفضيل العميل → مواعيد مقترحة | الإنسان يؤكد الموعد قبل إرساله |
+| 6 | **Call Booker — حاجز المكالمات** ✅ (17) | يصيغ مسودة اقتراح مواعيد مكالمة يزوّدها الإنسان بعد فحص تقويم الفريق | Webhook داخلي | تفضيل العميل + نوافذ مقترحة → مسودة اقتراح | الإنسان يؤكد الموعد قبل إرساله — لا إرسال ولا حجز ولا تعديل تقويم تلقائيًا |
 | 7 | **Proposal Writer — كاتب العروض** 📋 (18) | يصيغ مسودة عرض سعر/خدمة من بيانات الليد | ليد HOT من (10) | بيانات الليد → مسودة عرض | الإنسان يراجع الأسعار ويرسل — لا سعر يُخترع أبدًا |
 
 #### OPS + FINANCE — عمليات ومالية
@@ -318,7 +318,7 @@ GET للتحقق)، والـ Workflow يفرّع داخليًا حسب نوع ا
 | 14 | `14-social-inbox-router.json` | INBOX + LEAD | Social Inbox Router | ✅ **مبني** — إنستغرام + يوتيوب → فريق الموديريتور/المبيعات (انظر §14) |
 | 15 | `15-video-cutter-brief.json` | MARKETING | Video Cutter | مقترحات قص + كابشن من فيديو طويل |
 | 16 | `16-ad-angle-research.json` | MARKETING | Ad Angle Finder | ✅ **مبني 2026-12-24** — زوايا إعلانية من أسئلة الجمهور (مسودات فقط، بوابة اعتماد قبل أي إطلاق) |
-| 17 | `17-call-booker.json` | SALES | Call Booker | مواعيد مكالمات مقترحة |
+| 17 | `17-call-booker.json` | SALES | Call Booker | ✅ **مبني 2026-12-25** — مواعيد مكالمات مقترحة (مسودات فقط، الإنسان يؤكد قبل أي إرسال) |
 | 18 | `18-proposal-writer.json` | SALES | Proposal Writer | مسودة عرض — الأسعار بشرية فقط |
 | 19 | `19-invoice-reminder.json` | OPS + FINANCE | Invoice Reminder | مسودات تذكير فقط |
 | 20 | `20-contract-drafter.json` | ADMIN | Contract Drafter | مسودة عقد من قالب |
@@ -492,8 +492,8 @@ condition).
 ### 4. Agent and role roster — 33 named roles (original 1–25 + appointed 26–33)
 
 Same roster as the Arabic tables: MARKETING — Content Planner (11) ✅,
-Post Writer (04) ✅, Video Cutter (15) 📋, Ad Angle Finder (16) 📋;
-SALES — DM Replier (08) ✅, Call Booker (17) 📋, Proposal Writer (18) 📋;
+Post Writer (04) ✅, Video Cutter (15) ✅, Ad Angle Finder (16) ✅;
+SALES — DM Replier (08) ✅, Call Booker (17) ✅, Proposal Writer (18) 📋;
 OPS + FINANCE — Daily Reporter (03) ✅, Invoice Reminder (19) 📋,
 Spend Watcher (21) 📋; ADMIN — Onboarding Sender (06) ✅, Contract
 Drafter (20) 📋; CALENDAR — Calendar Keeper + Focus Blocker (22) 📋;
@@ -633,7 +633,7 @@ Phase 2 (workflow 14): `MODERATOR_TEAM_EMAIL` (agency only —
 
 14 Social Inbox Router ✅ **BUILT** (INBOX + LEAD — Instagram + YouTube →
 moderator/sales team, see §14), 15 video cutter brief (MARKETING),
-16 ad-angle research (MARKETING), 17 call booker (SALES),
+16 ad-angle research (MARKETING) ✅ built 2026-12-24, 17 call booker (SALES) ✅ built 2026-12-25 (draft proposals only),
 18 proposal writer (SALES), 19 invoice reminder (OPS + FINANCE),
 20 contract drafter (ADMIN), 21 spend watcher (OPS + FINANCE),
 22 calendar keeper (CALENDAR), 23 knowledge-base sync (KNOWLEDGE),

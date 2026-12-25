@@ -119,6 +119,15 @@
 **الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_AD_ANGLES_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Ad Angle Log` (tenant, service, audience, market, language, angles, status, created_at).
 **الاختبار:** POST تجريبي `{"tenant":"agency","service":"…","audience":"…","audience_signals":"…","no_patient_names_confirmed":true,"signals_paraphrased_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إطلاق). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-24 (صالح/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
 
+## 17 — Call Booker (Agency OS — SALES, role #6)
+
+**الملف:** `17-call-booker.json`
+**الـ Trigger:** Webhook داخلي `POST /webhook/call-booker` (Header Auth).
+**العقد (10):** Webhook → Code (تحقق وتطبيع + فحص كلمات محظورة) → IF (بريف صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (يحتاج مراجعة بشرية؟ — طبي/عيادة/سعر/خصم/وعد علاج/علاج طبيعي = تنبيه `NEEDS_HUMAN` بلا مسودة AI) → OpenAI (مسودة رسالة اقتراح مواعيد) → Edit Fields → Google Sheets (تبويب `Call Booker Log`، حالة PENDING APPROVAL) → Gmail **مسودة** للمراجعة البشرية.
+**⚠️ بوابة بشرية:** الـ Workflow يصيغ مسودة فقط — لا يرسل لليد، لا يؤكد حجزًا، ولا يقرأ أو يعدّل أي تقويم. المواعيد المقترحة يزوّدها الإنسان بعد فحص تقويم الفريق (نافذتان على الأقل، مع المنطقة الزمنية) ولا تُخترع هنا؛ الإنسان يعيد فحص التقويم ويعتمد ويرسل بنفسه، والتأكيد النهائي بعد رد الليد وبيد إنسان. وكالة فقط — حجز العيادة/المحتوى الطبي لا يعمل هنا أبدًا ويروح `NEEDS_HUMAN`. إقرارات المُرسل شرط أساسي: عدم وجود أسماء مرضى (`no_patient_names_confirmed`)، موافقة الليد على التواصل (`consent_to_contact_confirmed`)، وفحص الإنسان للتقويم (`windows_checked_by_human_confirmed`).
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_CALL_BOOKER_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Call Booker Log` (tenant, lead_name, lead_contact, service_interest, preferred_channel, language, timezone, duration_minutes, proposed_windows, draft, status, created_at).
+**الاختبار:** POST تجريبي `{"tenant":"agency","lead_name":"…","lead_email":"…","service_interest":"Meta Ads","preferred_channel":"phone","language":"ar","timezone":"Africa/Cairo","proposed_windows":["…","…"],"no_patient_names_confirmed":true,"consent_to_contact_confirmed":true,"windows_checked_by_human_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إرسال لليد). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-25 (صالح/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
+
 ## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
 
 **الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
