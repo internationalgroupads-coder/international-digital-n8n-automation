@@ -1,0 +1,399 @@
+{
+  "name": "18 — Proposal Writer (Agency OS — SALES, role #7)",
+  "nodes": [
+    {
+      "id": "webhook-proposal-writer",
+      "name": "Webhook — Proposal Writer Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "proposal-writer",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-proposal-brief",
+      "name": "Code — Validate + Normalize Proposal Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a service-proposal brief (Agency OS role #7).\n// This workflow ONLY drafts a proposal from human-supplied scope. It never\n// sends anything to the lead and never invents a price, discount, timeline,\n// deliverable, result, testimonial or term: a human (the owner) supplies\n// every price line verbatim, reviews the draft, and sends it manually.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical proposals never run here).\n//  - lead name + a contact route + service + at least 1 human-supplied\n//    scope item are required.\n//  - price_mode is explicit: 'owner_supplied' (price_lines required, copied\n//    verbatim by the draft) or 'to_be_confirmed_by_owner' (price_lines must\n//    be empty; the draft carries a placeholder, never a number).\n//  - submitter must attest no_patient_names_confirmed === true,\n//    scope_supplied_by_human_confirmed === true and, when prices are\n//    supplied, prices_from_owner_confirmed === true.\n//  - price wording outside the structured price_lines, and any discount /\n//    medical / clinic / patient / cure-promise / physiotherapy wording\n//    anywhere, routes to NEEDS_HUMAN with no AI draft.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst lead_name = String(body.lead_name || '').trim();\nconst lead_email = String(body.lead_email || '').trim();\nconst lead_phone = String(body.lead_phone || '').trim();\nconst lead_contact = lead_email || lead_phone;\nconst company = String(body.company || '').trim();\nconst service = String(body.service || '').trim();\nconst goals = String(body.goals || '').trim();\nconst timeline = String(body.timeline || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst price_mode = String(body.price_mode || '').trim().toLowerCase();\nfunction toList(raw) {\n  if (typeof raw === 'string') raw = raw.split(/\\r?\\n|;/);\n  if (!Array.isArray(raw)) return [];\n  return [...new Set(raw.map((x) => String(x).trim()).filter((x) => x.length >= 3))];\n}\nconst scope_items = toList(body.scope_items).slice(0, 10);\nconst price_lines = toList(body.price_lines).slice(0, 10);\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical proposals never run in this workflow)');\nif (!lead_name) problems.push('lead_name is required');\nif (!lead_contact) problems.push('lead_email or lead_phone is required');\nif (!service) problems.push('service is required');\nif (scope_items.length < 1) problems.push('scope_items must contain at least 1 human-supplied deliverable - scope is never invented here');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (!['owner_supplied', 'to_be_confirmed_by_owner'].includes(price_mode)) problems.push('price_mode must be owner_supplied or to_be_confirmed_by_owner');\nif (price_mode === 'owner_supplied' && price_lines.length < 1) problems.push('price_lines must contain at least 1 owner-supplied price line when price_mode is owner_supplied');\nif (price_mode === 'owner_supplied' && body.prices_from_owner_confirmed !== true) problems.push('prices_from_owner_confirmed must be true (prices come from the owner only)');\nif (price_mode === 'to_be_confirmed_by_owner' && price_lines.length > 0) problems.push('price_lines must be empty when price_mode is to_be_confirmed_by_owner (use owner_supplied for owner prices)');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.scope_supplied_by_human_confirmed !== true) problems.push('scope_supplied_by_human_confirmed must be true (a human supplied the scope)');\nconst nonPriceText = [service, goals, timeline, notes, scope_items.join(' ')].join(' ');\nconst allText = [nonPriceText, price_lines.join(' ')].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(nonPriceText)) flags.push('price wording outside structured price_lines found (prices come from the owner only, in price_lines)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, lead_name, lead_contact, company, service, goals, timeline,\n  language, price_mode,\n  scope_items: scope_items.join(' | '),\n  price_lines: price_lines.join(' | '),\n  notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-proposal-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-proposal-brief",
+      "name": "Gmail — Internal Alert: Invalid Proposal Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A proposal-writer brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nLead: {{ $json.lead_name }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted or sent. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Proposal writer: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-proposal",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-proposal",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Proposal Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a proposal-writer brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nLead: {{ $json.lead_name }}\nService: {{ $json.service }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and nothing was sent to the lead.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Proposal writer: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-proposal",
+      "name": "OpenAI — Draft Proposal",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Proposal Writer (Agency OS role #7, SALES) of International Advertising Agency. Draft ONE service proposal for an agency lead using ONLY the brief supplied. Output in the requested language: (1) a short greeting naming the lead (and company if given); (2) the service and the client's goals exactly as supplied, rephrased only for clarity; (3) a scope section listing every supplied scope item, adding none and removing none; (4) a timeline section using the supplied timeline exactly, or the placeholder [TIMELINE TO BE CONFIRMED BY OWNER] if none was supplied; (5) a price section: if price_mode is owner_supplied, copy every supplied price line EXACTLY as given, character for character, with no totals, no calculations, no rounding and no added currency conversion; if price_mode is to_be_confirmed_by_owner, write only the placeholder [PRICE TO BE CONFIRMED BY OWNER] and no number of any kind; (6) a next-steps line saying the team will confirm details with the lead before anything starts; (7) a one-line internal note for the human reviewer: verify scope, timeline and every price line against the owner's figures before sending manually. Hard rules: never invent or estimate a price, discount, offer, deadline, deliverable, result, statistic, testimonial, client name or contract term; never promise or guarantee results; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never include patient names or anything that could identify a patient. If the brief contains patient-identifying details or clinical content directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for human approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Lead name: {{ $json.lead_name }}\nCompany: {{ $json.company }}\nService: {{ $json.service }}\nGoals (as supplied):\n{{ $json.goals }}\nScope items (human-supplied, use exactly, add none):\n{{ $json.scope_items }}\nTimeline (as supplied, may be empty): {{ $json.timeline }}\nLanguage: {{ $json.language }}\nPrice mode: {{ $json.price_mode }}\nPrice lines (owner-supplied, copy exactly; empty means placeholder only):\n{{ $json.price_lines }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-proposal",
+      "name": "Edit Fields — Format Proposal",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.tenant }}"
+            },
+            {
+              "name": "lead_name",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.lead_name }}"
+            },
+            {
+              "name": "lead_contact",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.lead_contact }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.company }}"
+            },
+            {
+              "name": "service",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.service }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.language }}"
+            },
+            {
+              "name": "scope_items",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.scope_items }}"
+            },
+            {
+              "name": "price_mode",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.price_mode }}"
+            },
+            {
+              "name": "price_lines",
+              "value": "={{ $('Code — Validate + Normalize Proposal Brief').item.json.price_lines }}"
+            },
+            {
+              "name": "draft",
+              "value": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-proposals",
+      "name": "Google Sheets — Log Proposal",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "={{ $json.tenant }}",
+            "lead_name": "={{ $json.lead_name }}",
+            "lead_contact": "={{ $json.lead_contact }}",
+            "company": "={{ $json.company }}",
+            "service": "={{ $json.service }}",
+            "language": "={{ $json.language }}",
+            "scope_items": "={{ $json.scope_items }}",
+            "price_mode": "={{ $json.price_mode }}",
+            "price_lines": "={{ $json.price_lines }}",
+            "draft": "={{ $json.draft }}",
+            "status": "={{ $json.status }}",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_PROPOSALS_ID }}",
+        "sheetName": "Proposal Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-proposal",
+      "name": "Gmail — Draft Proposal for Human Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT proposal from the Proposal Writer workflow (role #7) for lead {{ $json.lead_name }} ({{ $json.lead_contact }}). A human must verify the scope and every price line against the owner's figures, approve, and send this to the lead manually. Nothing has been sent to the lead, and no price was invented by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (proposal, pending approval): {{ $json.lead_name }} — {{ $json.service }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Proposal Writer Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Proposal Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Proposal Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Proposal Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Proposal Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Proposal for Human Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

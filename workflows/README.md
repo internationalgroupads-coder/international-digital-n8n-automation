@@ -128,6 +128,15 @@
 **الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_CALL_BOOKER_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Call Booker Log` (tenant, lead_name, lead_contact, service_interest, preferred_channel, language, timezone, duration_minutes, proposed_windows, draft, status, created_at).
 **الاختبار:** POST تجريبي `{"tenant":"agency","lead_name":"…","lead_email":"…","service_interest":"Meta Ads","preferred_channel":"phone","language":"ar","timezone":"Africa/Cairo","proposed_windows":["…","…"],"no_patient_names_confirmed":true,"consent_to_contact_confirmed":true,"windows_checked_by_human_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إرسال لليد). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-25 (صالح/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
 
+## 18 — Proposal Writer (Agency OS — SALES, role #7)
+
+**الملف:** `18-proposal-writer.json`
+**الـ Trigger:** Webhook داخلي `POST /webhook/proposal-writer` (Header Auth).
+**العقد (10):** Webhook → Code (تحقق وتطبيع + فحص كلمات محظورة) → IF (بريف صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (يحتاج مراجعة بشرية؟ — سعر خارج `price_lines`/خصم/طبي/عيادة/وعد علاج/علاج طبيعي = تنبيه `NEEDS_HUMAN` بلا مسودة AI) → OpenAI (مسودة عرض: نطاق بشري كما هو + أسعار مالك حرفيًا أو placeholder) → Edit Fields → Google Sheets (تبويب `Proposal Log`، حالة PENDING APPROVAL) → Gmail **مسودة** للمراجعة البشرية.
+**⚠️ بوابة بشرية:** الـ Workflow يصيغ مسودة فقط — لا يرسل لليد أبدًا. الأسعار من المالك فقط ولا تُخترع: إما `price_mode: "owner_supplied"` مع سطور أسعار `price_lines` يزوّدها المالك وتُنسخ حرفيًا بلا إجماليات ولا حسابات، أو `price_mode: "to_be_confirmed_by_owner"` بلا سطور أسعار فتخرج المسودة بـ placeholder `[PRICE TO BE CONFIRMED BY OWNER]` وبلا أي رقم. النطاق والموعد يزوّدهما الإنسان ولا يُخترعان (موعد غائب = placeholder). وكالة فقط — المحتوى الطبي/العيادة يروح `NEEDS_HUMAN`. إقرارات المُرسل شرط أساسي: عدم وجود أسماء مرضى (`no_patient_names_confirmed`)، نطاق بشري (`scope_supplied_by_human_confirmed`)، وأسعار من المالك (`prices_from_owner_confirmed` عند وجود أسعار).
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_PROPOSALS_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Proposal Log` (tenant, lead_name, lead_contact, company, service, language, scope_items, price_mode, price_lines, draft, status, created_at).
+**الاختبار:** POST تجريبي `{"tenant":"agency","lead_name":"…","lead_email":"…","service":"Meta Ads management","scope_items":["…"],"price_mode":"to_be_confirmed_by_owner","language":"ar","no_patient_names_confirmed":true,"scope_supplied_by_human_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا إرسال لليد، ولا رقم سعر في المسودة). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-26 (صالح بأسعار مالك/صالح بـ placeholder/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
+
 ## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
 
 **الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
