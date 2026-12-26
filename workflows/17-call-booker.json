@@ -1,0 +1,399 @@
+{
+  "name": "17 — Call Booker (Agency OS — SALES, role #6)",
+  "nodes": [
+    {
+      "id": "webhook-call-booker",
+      "name": "Webhook — Call Booker Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "call-booker",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-call-brief",
+      "name": "Code — Validate + Normalize Call Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a call-booking proposal brief (Agency OS role #6).\n// This workflow ONLY drafts a message proposing call times that a human\n// already supplied. It never confirms a booking, never sends anything to\n// the lead, and never reads or edits any calendar: a human checks the team\n// calendar, confirms the chosen time, and sends the message manually.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical booking never runs here).\n//  - lead name + a contact route + service interest are required.\n//  - at least 2 proposed windows, supplied by the human submitter -\n//    availability is never invented or checked by this workflow.\n//  - submitter must attest no_patient_names_confirmed === true,\n//    consent_to_contact_confirmed === true and\n//    windows_checked_by_human_confirmed === true.\n//  - medical / clinic / patient / price / discount / cure-promise /\n//    physiotherapy wording routes to NEEDS_HUMAN with no AI draft.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst lead_name = String(body.lead_name || '').trim();\nconst lead_email = String(body.lead_email || '').trim();\nconst lead_phone = String(body.lead_phone || '').trim();\nconst lead_contact = lead_email || lead_phone;\nconst service_interest = String(body.service_interest || '').trim();\nconst preferred_channel = String(body.preferred_channel || 'phone').trim().toLowerCase();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst timezone = String(body.timezone || '').trim();\nconst notes = String(body.notes || '').trim();\nlet duration = parseInt(body.duration_minutes, 10);\nif (isNaN(duration)) duration = 30;\nduration = Math.min(60, Math.max(15, duration));\nlet rawWindows = body.proposed_windows;\nif (typeof rawWindows === 'string') rawWindows = rawWindows.split(/\\r?\\n|;/);\nif (!Array.isArray(rawWindows)) rawWindows = [];\nconst windows = [...new Set(rawWindows.map((w) => String(w).trim()).filter((w) => w.length >= 8))].slice(0, 4);\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical booking never runs in this workflow)');\nif (!lead_name) problems.push('lead_name is required');\nif (!lead_contact) problems.push('lead_email or lead_phone is required');\nif (!service_interest) problems.push('service_interest is required');\nif (!['phone', 'whatsapp', 'email', 'video'].includes(preferred_channel)) problems.push('preferred_channel must be phone, whatsapp, email or video');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (!timezone) problems.push('timezone is required (proposed times are meaningless without it)');\nif (windows.length < 2) problems.push('proposed_windows must contain at least 2 human-supplied time windows - availability is never invented here');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.consent_to_contact_confirmed !== true) problems.push('consent_to_contact_confirmed must be true (lead asked for or agreed to contact)');\nif (body.windows_checked_by_human_confirmed !== true) problems.push('windows_checked_by_human_confirmed must be true (a human checked the team calendar)');\nconst allText = [service_interest, notes].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|discount|% off|سعر|جنيه|يورو|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(allText)) flags.push('price/discount wording found (prices come from the owner only)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, lead_name, lead_contact, service_interest, preferred_channel,\n  language, timezone, duration_minutes: String(duration),\n  proposed_windows: windows.join(' | '), notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-call-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-call-brief",
+      "name": "Gmail — Internal Alert: Invalid Call Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A call-booker brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nLead: {{ $json.lead_name }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted, sent or booked. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Call booker: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-call",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-call",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Call Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a call-booker brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nLead: {{ $json.lead_name }}\nService interest: {{ $json.service_interest }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made. Nothing was sent to the lead and no call was booked.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Call booker: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-call-proposal",
+      "name": "OpenAI — Draft Call Proposal",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Call Booker (Agency OS role #6, SALES) of International Advertising Agency. Draft ONE short, polite message to an agency lead proposing a sales call at the exact time windows supplied in the brief — those windows were checked by a human against the team calendar. Output: (1) the draft message in the requested language, greeting the lead by first name, naming the service interest, listing the supplied windows exactly as given with the timezone and call duration and channel, and asking the lead to pick one; make clear the time is NOT confirmed yet and will be confirmed by the team once they reply. (2) A one-line internal note for the human reviewer: confirm the calendar again before sending, then send manually. Hard rules: never invent, move or add time windows; never claim a booking is confirmed; never mention prices, discounts or offers (prices come from the owner only); never promise results; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never include patient names or anything that could identify a patient. If the brief contains patient-identifying details or clinical content directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for human approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Lead name: {{ $json.lead_name }}\nService interest: {{ $json.service_interest }}\nPreferred channel: {{ $json.preferred_channel }}\nLanguage: {{ $json.language }}\nTimezone: {{ $json.timezone }}\nDuration minutes: {{ $json.duration_minutes }}\nProposed windows (human-supplied, use exactly):\n{{ $json.proposed_windows }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-call-proposal",
+      "name": "Edit Fields — Format Call Proposal",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.tenant }}"
+            },
+            {
+              "name": "lead_name",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.lead_name }}"
+            },
+            {
+              "name": "lead_contact",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.lead_contact }}"
+            },
+            {
+              "name": "service_interest",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.service_interest }}"
+            },
+            {
+              "name": "preferred_channel",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.preferred_channel }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.language }}"
+            },
+            {
+              "name": "timezone",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.timezone }}"
+            },
+            {
+              "name": "duration_minutes",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.duration_minutes }}"
+            },
+            {
+              "name": "proposed_windows",
+              "value": "={{ $('Code — Validate + Normalize Call Brief').item.json.proposed_windows }}"
+            },
+            {
+              "name": "draft",
+              "value": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-call-booker",
+      "name": "Google Sheets — Log Call Proposal",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "={{ $json.tenant }}",
+            "lead_name": "={{ $json.lead_name }}",
+            "lead_contact": "={{ $json.lead_contact }}",
+            "service_interest": "={{ $json.service_interest }}",
+            "preferred_channel": "={{ $json.preferred_channel }}",
+            "language": "={{ $json.language }}",
+            "timezone": "={{ $json.timezone }}",
+            "duration_minutes": "={{ $json.duration_minutes }}",
+            "proposed_windows": "={{ $json.proposed_windows }}",
+            "draft": "={{ $json.draft }}",
+            "status": "={{ $json.status }}",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_CALL_BOOKER_ID }}",
+        "sheetName": "Call Booker Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-call-proposal",
+      "name": "Gmail — Draft Call Proposal for Human Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT call proposal from the Call Booker workflow (role #6) for lead {{ $json.lead_name }} ({{ $json.lead_contact }}). A human must re-check the team calendar, approve, and send this to the lead manually; the booking is confirmed by a human only after the lead replies. Nothing has been sent to the lead, no call is booked, and no calendar was read or edited by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (call proposal, pending approval): {{ $json.lead_name }} — {{ $json.service_interest }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Call Booker Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Call Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Call Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Call Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Call Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Call Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Call Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Call Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Call Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Call Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Call Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Call Proposal for Human Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
