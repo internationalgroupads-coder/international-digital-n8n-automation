@@ -1,0 +1,409 @@
+{
+  "name": "19 — Invoice Reminder (Agency OS — OPS + FINANCE, role #9)",
+  "nodes": [
+    {
+      "id": "webhook-invoice-reminder",
+      "name": "Webhook — Invoice Reminder Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "invoice-reminder",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-invoice-brief",
+      "name": "Code — Validate + Normalize Invoice Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize an invoice-reminder brief (Agency OS role #9).\n// This workflow ONLY drafts a payment-reminder message from human-supplied\n// invoice details. It never sends anything to the client, never collects\n// payment, and never invents an amount, due date, late fee, discount,\n// payment link or legal consequence: a human supplies every figure\n// verbatim, reviews the draft, and sends it manually.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical billing never runs here).\n//  - client name + a contact route + invoice reference + service\n//    description are required.\n//  - amount_mode is explicit: 'owner_supplied' (amount_line required,\n//    copied verbatim by the draft) or 'to_be_confirmed_by_owner'\n//    (amount_line must be empty; the draft carries a placeholder,\n//    never a number).\n//  - submitter must attest no_patient_names_confirmed === true,\n//    invoice_details_supplied_by_human_confirmed === true and, when an\n//    amount is supplied, amounts_from_owner_confirmed === true.\n//  - price wording outside the structured amount_line, any payment link,\n//    and any discount / medical / clinic / patient / cure-promise /\n//    physiotherapy / legal-threat wording anywhere, routes to\n//    NEEDS_HUMAN with no AI draft. A human inserts any payment link\n//    manually after review.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst client_name = String(body.client_name || '').trim();\nconst client_email = String(body.client_email || '').trim();\nconst client_phone = String(body.client_phone || '').trim();\nconst client_contact = client_email || client_phone;\nconst company = String(body.company || '').trim();\nconst invoice_ref = String(body.invoice_ref || '').trim();\nconst service_description = String(body.service_description || '').trim();\nconst due_date = String(body.due_date || '').trim();\nconst reminder_stage = String(body.reminder_stage || 'first').trim().toLowerCase();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst amount_mode = String(body.amount_mode || '').trim().toLowerCase();\nconst amount_line = String(body.amount_line || '').trim();\nconst payment_instructions = String(body.payment_instructions || '').trim();\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical billing never runs in this workflow)');\nif (!client_name) problems.push('client_name is required');\nif (!client_contact) problems.push('client_email or client_phone is required');\nif (!invoice_ref) problems.push('invoice_ref is required (human-supplied, never invented here)');\nif (!service_description) problems.push('service_description is required');\nif (!['first', 'second', 'final'].includes(reminder_stage)) problems.push('reminder_stage must be first, second or final');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (!['owner_supplied', 'to_be_confirmed_by_owner'].includes(amount_mode)) problems.push('amount_mode must be owner_supplied or to_be_confirmed_by_owner');\nif (amount_mode === 'owner_supplied' && !amount_line) problems.push('amount_line is required when amount_mode is owner_supplied');\nif (amount_mode === 'owner_supplied' && body.amounts_from_owner_confirmed !== true) problems.push('amounts_from_owner_confirmed must be true (amounts come from the owner only)');\nif (amount_mode === 'to_be_confirmed_by_owner' && amount_line) problems.push('amount_line must be empty when amount_mode is to_be_confirmed_by_owner (use owner_supplied for owner amounts)');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.invoice_details_supplied_by_human_confirmed !== true) problems.push('invoice_details_supplied_by_human_confirmed must be true (a human supplied the invoice details)');\nconst nonAmountText = [service_description, due_date, notes, payment_instructions].join(' ');\nconst allText = [nonAmountText, amount_line].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nconst legalRe = /(\\blawyer\\b|\\bcourt\\b|legal action|debt collect|محامي|محكمة|إجراء قانوني|تحصيل)/i;\nconst linkRe = /(https?:\\/\\/|www\\.)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(nonAmountText)) flags.push('price wording outside structured amount_line found (amounts come from the owner only, in amount_line)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nif (legalRe.test(allText)) flags.push('legal-threat wording found (the owner handles escalation directly)');\nif (linkRe.test(allText)) flags.push('payment link found (a human inserts any payment link manually after review)');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, client_name, client_contact, company, invoice_ref,\n  service_description, due_date, reminder_stage, language, amount_mode,\n  amount_line, payment_instructions, notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-invoice-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-invoice-brief",
+      "name": "Gmail — Internal Alert: Invalid Invoice Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=An invoice-reminder brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nClient: {{ $json.client_name }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted or sent. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Invoice reminder: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-invoice",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-invoice",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Invoice Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: an invoice-reminder brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nClient: {{ $json.client_name }}\nInvoice: {{ $json.invoice_ref }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and nothing was sent to the client.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Invoice reminder: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-invoice-reminder",
+      "name": "OpenAI — Draft Invoice Reminder",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Invoice Reminder (Agency OS role #9, OPS + FINANCE) of International Advertising Agency. Draft ONE polite payment-reminder message for an agency client using ONLY the brief supplied. Output in the requested language: (1) a short greeting naming the client (and company if given); (2) a reminder sentence referencing the invoice reference EXACTLY as supplied and the service description exactly as supplied, rephrased only for clarity; (3) an amount line: if amount_mode is owner_supplied, copy the supplied amount_line EXACTLY as given, character for character, with no totals, no calculations, no rounding, no added late fee and no currency conversion; if amount_mode is to_be_confirmed_by_owner, write only the placeholder [AMOUNT TO BE CONFIRMED BY OWNER] and no number of any kind; (4) a due-date line using the supplied due_date exactly, or the placeholder [DUE DATE TO BE CONFIRMED BY OWNER] if none was supplied; (5) payment instructions copied exactly as supplied, or the placeholder [PAYMENT DETAILS TO BE ADDED BY OWNER] if none were supplied — never write a payment link or bank detail of your own; (6) a courteous closing inviting the client to reply if anything looks wrong or already paid; (7) a one-line internal note for the human reviewer: verify the invoice reference, amount and due date against the owner's records before sending manually. Tone by reminder_stage: first = friendly nudge, second = firmer but still courteous, final = clear and direct that this is the final reminder before the owner follows up personally — never threaten legal action, debt collection, service suspension or any consequence. Hard rules: never invent or estimate an amount, late fee, discount, offer, deadline, payment link, bank detail, result, statistic, testimonial, client name or contract term; never promise or guarantee anything; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never include patient names or anything that could identify a patient. If the brief contains patient-identifying details or clinical content directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for human approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Client name: {{ $json.client_name }}\nCompany: {{ $json.company }}\nInvoice reference (human-supplied, use exactly): {{ $json.invoice_ref }}\nService description (as supplied):\n{{ $json.service_description }}\nDue date (as supplied, may be empty): {{ $json.due_date }}\nReminder stage: {{ $json.reminder_stage }}\nLanguage: {{ $json.language }}\nAmount mode: {{ $json.amount_mode }}\nAmount line (owner-supplied, copy exactly; empty means placeholder only):\n{{ $json.amount_line }}\nPayment instructions (human-supplied, copy exactly; may be empty):\n{{ $json.payment_instructions }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-invoice-reminder",
+      "name": "Edit Fields — Format Invoice Reminder",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.tenant }}"
+            },
+            {
+              "name": "client_name",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.client_name }}"
+            },
+            {
+              "name": "client_contact",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.client_contact }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.company }}"
+            },
+            {
+              "name": "invoice_ref",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.invoice_ref }}"
+            },
+            {
+              "name": "service_description",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.service_description }}"
+            },
+            {
+              "name": "due_date",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.due_date }}"
+            },
+            {
+              "name": "reminder_stage",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.reminder_stage }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.language }}"
+            },
+            {
+              "name": "amount_mode",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.amount_mode }}"
+            },
+            {
+              "name": "amount_line",
+              "value": "={{ $('Code — Validate + Normalize Invoice Brief').item.json.amount_line }}"
+            },
+            {
+              "name": "draft",
+              "value": "={{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-invoice-reminders",
+      "name": "Google Sheets — Log Invoice Reminder",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "={{ $json.tenant }}",
+            "client_name": "={{ $json.client_name }}",
+            "client_contact": "={{ $json.client_contact }}",
+            "company": "={{ $json.company }}",
+            "invoice_ref": "={{ $json.invoice_ref }}",
+            "service_description": "={{ $json.service_description }}",
+            "due_date": "={{ $json.due_date }}",
+            "reminder_stage": "={{ $json.reminder_stage }}",
+            "language": "={{ $json.language }}",
+            "amount_mode": "={{ $json.amount_mode }}",
+            "amount_line": "={{ $json.amount_line }}",
+            "draft": "={{ $json.draft }}",
+            "status": "={{ $json.status }}",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_INVOICES_ID }}",
+        "sheetName": "Invoice Reminder Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-invoice-reminder",
+      "name": "Gmail — Draft Invoice Reminder for Human Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT invoice reminder from the Invoice Reminder workflow (role #9) for client {{ $json.client_name }} ({{ $json.client_contact }}), invoice {{ $json.invoice_ref }}. A human must verify the invoice reference, amount and due date against the owner's records, approve, and send this to the client manually. Nothing has been sent to the client, no payment was collected, and no amount or payment link was invented by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (invoice reminder, pending approval): {{ $json.client_name }} — {{ $json.invoice_ref }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Invoice Reminder Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Invoice Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Invoice Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Invoice Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Invoice Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Invoice Reminder",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Invoice Reminder": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Invoice Reminder",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Invoice Reminder": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Invoice Reminder",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Invoice Reminder": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Invoice Reminder for Human Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
