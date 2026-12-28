@@ -103,7 +103,7 @@ Workflow 13 ملف منفصل بجانبه، وليس بديلًا عنه (ان�
 | # | الوكيل | الوظيفة | المحفّز | المدخلات → المخرجات | البوابة البشرية |
 |---|---|---|---|---|---|
 | 11 | **Onboarding Sender — مرسل الترحيب** ✅ (06) | يرحّب بالعميل الجديد وينبّه الفريق (Slack/Telegram/إيميل) | فورم عميل جديد | بيانات العميل → ترحيب + سجل | الترحيب قالب ثابت؛ الفشل في قناة لا يوقف الباقي |
-| 12 | **Contract Drafter — كاتب العقود** 📋 (20) | يصيغ مسودة عقد من قالب + بيانات العميل | فورم عميل جديد | بيانات العميل → مسودة عقد | محامٍ/مالك يراجع قبل التوقيع |
+| 12 | **Contract Drafter — كاتب العقود** ✅ (20) | يملأ قالب عقد يزوّده الإنسان ببيانات العميل كمسودة فقط (الرسوم من المالك حرفيًا أو placeholder) | Webhook داخلي | قالب بشري + بيانات العميل → مسودة عقد | محامٍ/مالك يراجع قبل أي إرسال أو توقيع — لا بند ولا رسم يُخترع أبدًا، ولا إرسال ولا توقيع تلقائي |
 
 #### CALENDAR — تقويم
 
@@ -321,7 +321,7 @@ GET للتحقق)، والـ Workflow يفرّع داخليًا حسب نوع ا
 | 17 | `17-call-booker.json` | SALES | Call Booker | ✅ **مبني 2026-12-25** — مواعيد مكالمات مقترحة (مسودات فقط، الإنسان يؤكد قبل أي إرسال) |
 | 18 | `18-proposal-writer.json` | SALES | Proposal Writer | ✅ **مبني 2026-12-26** — مسودة عرض (الأسعار من المالك حرفيًا أو placeholder، الإنسان يرسل) |
 | 19 | `19-invoice-reminder.json` | OPS + FINANCE | Invoice Reminder | ✅ **مبني 2026-12-27** — مسودة تذكير دفع (المبالغ من المالك حرفيًا أو placeholder، الإنسان يرسل) |
-| 20 | `20-contract-drafter.json` | ADMIN | Contract Drafter | مسودة عقد من قالب |
+| 20 | `20-contract-drafter.json` | ADMIN | Contract Drafter | ✅ **مبني 2026-12-28** — مسودة عقد من قالب بشري (الرسوم من المالك حرفيًا أو placeholder، محامٍ/مالك يراجع قبل التوقيع) |
 | 21 | `21-spend-watcher.json` | OPS + FINANCE | Spend Watcher | تنبيه تجاوز مصاريف |
 | 22 | `22-calendar-keeper.json` | CALENDAR | Calendar Keeper + Focus Blocker | منع تعارض + وقت تركيز |
 | 23 | `23-knowledge-base-sync.json` | KNOWLEDGE | Knowledge Keeper | فهرسة `docs/` وقاعدة VIP |
@@ -496,7 +496,7 @@ Post Writer (04) ✅, Video Cutter (15) ✅, Ad Angle Finder (16) ✅;
 SALES — DM Replier (08) ✅, Call Booker (17) ✅, Proposal Writer (18) ✅;
 OPS + FINANCE — Daily Reporter (03) ✅, Invoice Reminder (19) ✅,
 Spend Watcher (21) 📋; ADMIN — Onboarding Sender (06) ✅, Contract
-Drafter (20) 📋; CALENDAR — Calendar Keeper + Focus Blocker (22) 📋;
+Drafter (20) ✅; CALENDAR — Calendar Keeper + Focus Blocker (22) 📋;
 INBOX — Email Sorter (12) ✅, Reply Drafter (12 + 05) ✅, Dr Mona Page
 Assistant (13) ✅, Social Inbox Router (14) ✅; LEAD — Lead Capturer (01 + 02) ✅, Lead Scorer (10) ✅,
 Lead Router (10) ✅; KNOWLEDGE — Knowledge Keeper (23) 📋, Support
@@ -636,7 +636,7 @@ moderator/sales team, see §14), 15 video cutter brief (MARKETING),
 16 ad-angle research (MARKETING) ✅ built 2026-12-24, 17 call booker (SALES) ✅ built 2026-12-25 (draft proposals only),
 18 proposal writer (SALES) ✅ built 2026-12-26 (draft proposals only, owner prices verbatim or placeholder),
 19 invoice reminder (OPS + FINANCE) ✅ built 2026-12-27 (draft reminders only, owner amounts verbatim or placeholder),
-20 contract drafter (ADMIN), 21 spend watcher (OPS + FINANCE),
+20 contract drafter (ADMIN) ✅ built 2026-12-28 (draft contracts only, human template copied exactly, owner fees verbatim or placeholder, lawyer/owner reviews before signing), 21 spend watcher (OPS + FINANCE),
 22 calendar keeper (CALENDAR), 23 knowledge-base sync (KNOWLEDGE),
 24 support ticket answerer (KNOWLEDGE).
 

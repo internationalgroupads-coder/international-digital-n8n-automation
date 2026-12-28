@@ -1,0 +1,404 @@
+{
+  "name": "20 — Contract Drafter (Agency OS — ADMIN, role #12)",
+  "nodes": [
+    {
+      "id": "webhook-contract-drafter",
+      "name": "Webhook — Contract Draft Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "contract-drafter",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-contract-brief",
+      "name": "Code — Validate + Normalize Contract Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a contract-draft brief (Agency OS role #12).\n// This workflow ONLY fills a human-supplied contract template with\n// human-supplied client details to produce a DRAFT. It never sends\n// anything to the client, never signs or e-signs, and never invents a\n// clause, fee, term, date, governing law or legal consequence: a human\n// supplies the template and every figure verbatim, and a lawyer/owner\n// reviews the draft before any signature.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical contracts never run here).\n//  - client name + a contact route + contract type + the human-supplied\n//    template text are required (no template = no draft, ever).\n//  - fee_mode is explicit: 'owner_supplied' (fee_line required, copied\n//    verbatim by the draft) or 'to_be_confirmed_by_owner' (fee_line\n//    must be empty; the draft carries a placeholder, never a number).\n//  - submitter must attest no_patient_names_confirmed === true,\n//    template_supplied_by_human_confirmed === true and, when a fee is\n//    supplied, fees_from_owner_confirmed === true.\n//  - price wording outside the structured fee_line, any signing/e-sign\n//    link, and any discount / medical / clinic / patient / cure-promise /\n//    physiotherapy wording anywhere, routes to NEEDS_HUMAN with no AI\n//    draft. Penalty / liability / indemnity / governing-law /\n//    jurisdiction / arbitration / non-compete wording OUTSIDE the\n//    human-supplied template also routes to NEEDS_HUMAN: those clauses\n//    come only from the human's template, never from this workflow.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst client_name = String(body.client_name || '').trim();\nconst client_email = String(body.client_email || '').trim();\nconst client_phone = String(body.client_phone || '').trim();\nconst client_contact = client_email || client_phone;\nconst company = String(body.company || '').trim();\nconst contract_type = String(body.contract_type || '').trim().toLowerCase();\nconst template_text = String(body.template_text || '').trim();\nconst service_description = String(body.service_description || '').trim();\nconst term = String(body.term || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst fee_mode = String(body.fee_mode || '').trim().toLowerCase();\nconst fee_line = String(body.fee_line || '').trim();\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical contracts never run in this workflow)');\nif (!client_name) problems.push('client_name is required');\nif (!client_contact) problems.push('client_email or client_phone is required');\nif (!['service_agreement', 'nda', 'freelancer_agreement', 'other'].includes(contract_type)) problems.push('contract_type must be service_agreement, nda, freelancer_agreement or other');\nif (!template_text) problems.push('template_text is required (a human supplies the contract template; this workflow never writes clauses from scratch)');\nif (!service_description) problems.push('service_description is required');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (!['owner_supplied', 'to_be_confirmed_by_owner'].includes(fee_mode)) problems.push('fee_mode must be owner_supplied or to_be_confirmed_by_owner');\nif (fee_mode === 'owner_supplied' && !fee_line) problems.push('fee_line is required when fee_mode is owner_supplied');\nif (fee_mode === 'owner_supplied' && body.fees_from_owner_confirmed !== true) problems.push('fees_from_owner_confirmed must be true (fees come from the owner only)');\nif (fee_mode === 'to_be_confirmed_by_owner' && fee_line) problems.push('fee_line must be empty when fee_mode is to_be_confirmed_by_owner (use owner_supplied for owner fees)');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.template_supplied_by_human_confirmed !== true) problems.push('template_supplied_by_human_confirmed must be true (a human supplied the template)');\nconst nonFeeText = [service_description, term, notes].join(' ');\nconst allText = [nonFeeText, fee_line].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nconst legalClauseRe = /(penalt|liquidated damages|\\bliabilit|indemnif|governing law|jurisdiction|arbitrat|non[- ]compete|شرط جزائي|مسؤولية قانونية|تعويض|القانون الحاكم|اختصاص قضائي|تحكيم|عدم منافسة)/i;\nconst signRe = /(https?:\\/\\/|www\\.|e-?sign|docusign|توقيع إلكتروني)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(nonFeeText)) flags.push('price wording outside structured fee_line found (fees come from the owner only, in fee_line)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nif (legalClauseRe.test(nonFeeText)) flags.push('legal-clause wording outside the human template found (penalty/liability/governing-law clauses come only from the human template, reviewed by a lawyer/owner)');\nif (signRe.test(allText)) flags.push('signing/e-sign link found (a human handles signing manually after lawyer/owner review)');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, client_name, client_contact, company, contract_type,\n  template_text, service_description, term, language, fee_mode,\n  fee_line, notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-contract-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-contract-brief",
+      "name": "Gmail — Internal Alert: Invalid Contract Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A contract-draft brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nClient: {{ $json.client_name }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted, sent or signed. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Contract drafter: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-contract",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-contract",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Contract Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a contract-draft brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nClient: {{ $json.client_name }}\nContract type: {{ $json.contract_type }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and nothing was sent or signed.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Contract drafter: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-contract",
+      "name": "OpenAI — Draft Contract from Human Template",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Contract Drafter (Agency OS role #12, ADMIN) of International Advertising Agency. Produce ONE contract DRAFT by filling ONLY the human-supplied template supplied in the brief with the human-supplied details. Output in the requested language: (1) a header line: DRAFT — PENDING LAWYER/OWNER REVIEW, NOT FOR SIGNATURE; (2) the template text copied EXACTLY as supplied, clause for clause, with only the supplied client name, company, service description and term inserted where the template clearly calls for them — never reword, add, remove or summarise a clause; (3) a fee line: if fee_mode is owner_supplied, copy the supplied fee_line EXACTLY as given, character for character, with no totals, no calculations, no rounding and no currency conversion; if fee_mode is to_be_confirmed_by_owner, write only the placeholder [FEE TO BE CONFIRMED BY OWNER] and no number of any kind; (4) a term line using the supplied term exactly, or the placeholder [TERM TO BE CONFIRMED BY OWNER] if none was supplied; (5) signature blocks left blank with placeholders [NAME / TITLE / DATE TO BE COMPLETED BY HUMANS]; (6) a one-line internal note for the human reviewer: a lawyer/owner must review this draft against the original template before it is sent or signed. Hard rules: never invent or estimate a clause, fee, discount, offer, term, date, deadline, governing law, jurisdiction, penalty, liability limit, result, statistic, testimonial or client detail; anything not supplied becomes a bracketed placeholder, never a guess; never promise or guarantee anything; never mention physiotherapy; never give medical or legal advice or discuss any clinic, patient, diagnosis or treatment; never include patient names or anything that could identify a patient. If the brief contains patient-identifying details or clinical content directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for lawyer/owner approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Client name: {{ $json.client_name }}\nCompany: {{ $json.company }}\nContract type: {{ $json.contract_type }}\nHuman-supplied template (copy exactly, fill only supplied details):\n{{ $json.template_text }}\nService description (as supplied):\n{{ $json.service_description }}\nTerm (as supplied, may be empty): {{ $json.term }}\nLanguage: {{ $json.language }}\nFee mode: {{ $json.fee_mode }}\nFee line (owner-supplied, copy exactly; empty means placeholder only):\n{{ $json.fee_line }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-contract",
+      "name": "Edit Fields — Format Contract Draft",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.tenant }}"
+            },
+            {
+              "name": "client_name",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.client_name }}"
+            },
+            {
+              "name": "client_contact",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.client_contact }}"
+            },
+            {
+              "name": "company",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.company }}"
+            },
+            {
+              "name": "contract_type",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.contract_type }}"
+            },
+            {
+              "name": "service_description",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.service_description }}"
+            },
+            {
+              "name": "term",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.term }}"
+            },
+            {
+              "name": "language",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.language }}"
+            },
+            {
+              "name": "fee_mode",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.fee_mode }}"
+            },
+            {
+              "name": "fee_line",
+              "value": "{{ $('Code — Validate + Normalize Contract Brief').item.json.fee_line }}"
+            },
+            {
+              "name": "draft",
+              "value": "{{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "{{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-contracts",
+      "name": "Google Sheets — Log Contract Draft",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "{{ $json.tenant }}",
+            "client_name": "{{ $json.client_name }}",
+            "client_contact": "{{ $json.client_contact }}",
+            "company": "{{ $json.company }}",
+            "contract_type": "{{ $json.contract_type }}",
+            "service_description": "{{ $json.service_description }}",
+            "term": "{{ $json.term }}",
+            "language": "{{ $json.language }}",
+            "fee_mode": "{{ $json.fee_mode }}",
+            "fee_line": "{{ $json.fee_line }}",
+            "draft": "{{ $json.draft }}",
+            "status": "{{ $json.status }}",
+            "created_at": "{{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_CONTRACTS_ID }}",
+        "sheetName": "Contract Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-contract",
+      "name": "Gmail — Draft Contract for Lawyer/Owner Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT contract from the Contract Drafter workflow (role #12) for client {{ $json.client_name }} ({{ $json.client_contact }}), type {{ $json.contract_type }}. A lawyer/owner must review this draft against the original human-supplied template before it is sent or signed. Nothing has been sent to the client, nothing was signed, and no clause or fee was invented by this workflow.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (contract, pending lawyer/owner review): {{ $json.client_name }} — {{ $json.contract_type }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Contract Draft Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Contract Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Contract Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Contract Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Contract Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Contract from Human Template",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Contract from Human Template": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Contract Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Contract Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Contract Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Contract Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Contract for Lawyer/Owner Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
