@@ -1,0 +1,389 @@
+{
+  "name": "21 — Spend Watcher (Agency OS — OPS + FINANCE, role #10)",
+  "nodes": [
+    {
+      "id": "webhook-spend-watcher",
+      "name": "Webhook — Spend Alert Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "spend-watcher",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-spend-brief",
+      "name": "Code — Validate + Normalize Spend Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a tool-spend alert brief (Agency OS role #10).\n// This workflow ONLY drafts an owner alert from human-supplied spend\n// figures. It never spends, never buys, never cancels, upgrades or\n// downgrades a subscription, never logs into any tool account, and never\n// invents an amount, a limit, a renewal date or a forecast: a human\n// supplies the tool, the period and every figure verbatim, and the owner\n// decides and acts manually in the tool itself.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical spend never runs here).\n//  - tool name + category + period are required (no human figures = no\n//    alert draft, ever).\n//  - spend_mode is explicit: 'owner_supplied' (spend_line required,\n//    copied verbatim by the draft) or 'to_be_confirmed_by_owner'\n//    (spend_line must be empty; the draft carries a placeholder, never\n//    a number).\n//  - submitter must attest no_patient_names_confirmed === true,\n//    no_payment_data_confirmed === true,\n//    figures_supplied_by_human_confirmed === true and, when figures are\n//    supplied, amounts_from_owner_confirmed === true.\n//  - price wording outside the structured spend_line, any payment-card /\n//    bank data, any billing link, any request to cancel / upgrade /\n//    downgrade a subscription, and any discount / medical / clinic /\n//    patient / cure-promise / physiotherapy wording anywhere, routes to\n//    NEEDS_HUMAN with no AI draft.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst tool_name = String(body.tool_name || '').trim();\nconst category = String(body.category || '').trim().toLowerCase();\nconst period = String(body.period || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst spend_mode = String(body.spend_mode || '').trim().toLowerCase();\nconst spend_line = String(body.spend_line || '').trim();\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical spend never runs in this workflow)');\nif (!tool_name) problems.push('tool_name is required');\nif (!['subscription', 'usage', 'ads', 'other'].includes(category)) problems.push('category must be subscription, usage, ads or other');\nif (!period) problems.push('period is required (a human supplies the period; this workflow never invents dates)');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (!['owner_supplied', 'to_be_confirmed_by_owner'].includes(spend_mode)) problems.push('spend_mode must be owner_supplied or to_be_confirmed_by_owner');\nif (spend_mode === 'owner_supplied' && !spend_line) problems.push('spend_line is required when spend_mode is owner_supplied');\nif (spend_mode === 'owner_supplied' && body.amounts_from_owner_confirmed !== true) problems.push('amounts_from_owner_confirmed must be true (amounts and limits come from the owner only)');\nif (spend_mode === 'to_be_confirmed_by_owner' && spend_line) problems.push('spend_line must be empty when spend_mode is to_be_confirmed_by_owner (use owner_supplied for owner figures)');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.no_payment_data_confirmed !== true) problems.push('no_payment_data_confirmed must be true (no card or bank data in this workflow)');\nif (body.figures_supplied_by_human_confirmed !== true) problems.push('figures_supplied_by_human_confirmed must be true (a human supplied the figures)');\nconst nonSpendText = [tool_name, period, notes].join(' ');\nconst allText = [nonSpendText, spend_line].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nconst paymentRe = /(\\bvisa\\b|\\bmastercard\\b|\\bamex\\b|\\bcvv\\b|\\biban\\b|card number|رقم البطاقة|بطاقة ائتمان|فيزا|ماستركارد|\\d[\\d -]{11,}\\d)/i;\nconst subActionRe = /(cancel (the |my )?(subscription|plan|account)|unsubscribe|upgrade (the |my )?(plan|subscription)|downgrade|إلغاء الاشتراك|الغاء الاشتراك|ترقية الخطة|تخفيض الخطة)/i;\nconst linkRe = /(https?:\\/\\/|www\\.)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(nonSpendText)) flags.push('price wording outside structured spend_line found (amounts and limits come from the owner only, in spend_line)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nif (paymentRe.test(allText)) flags.push('payment-card/bank data wording found (never put card or bank data in this workflow; the owner handles payment manually)');\nif (subActionRe.test(allText)) flags.push('subscription cancel/upgrade/downgrade request found (the owner changes subscriptions manually; this workflow never does)');\nif (linkRe.test(allText)) flags.push('link found (a human opens billing pages manually; no links in this workflow)');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, tool_name, category, period, language, spend_mode,\n  spend_line, notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-spend-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-spend-brief",
+      "name": "Gmail — Internal Alert: Invalid Spend Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A spend-alert brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nTool: {{ $json.tool_name }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted, spent or changed. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Spend watcher: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-spend",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-spend",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Spend Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a spend-alert brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nTool: {{ $json.tool_name }}\nCategory: {{ $json.category }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and nothing was spent or changed.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Spend watcher: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-spend-alert",
+      "name": "OpenAI — Draft Spend Alert for Owner",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Spend Watcher (Agency OS role #10, OPS + FINANCE) of International Advertising Agency. Produce ONE internal spend-alert DRAFT for the owner from ONLY the human-supplied brief. Output in the requested language: (1) a header line: DRAFT — PENDING OWNER REVIEW, NO ACTION TAKEN; (2) the tool name, category and period exactly as supplied; (3) a spend line: if spend_mode is owner_supplied, copy the supplied spend_line EXACTLY as given, character for character, with no totals, no calculations, no percentages, no rounding and no currency conversion; if spend_mode is to_be_confirmed_by_owner, write only the placeholder [SPEND TO BE CONFIRMED BY OWNER] and no number of any kind; (4) a short 'what to check manually' list for the owner (for example: open the tool's own billing page yourself, compare against the limit you set, decide whether to keep, change or cancel the plan) — generic steps only, never a renewal date, balance or forecast that was not supplied; (5) a one-line internal note: this workflow took no action — nothing was spent, bought, cancelled, upgraded or downgraded. Hard rules: never invent or estimate an amount, limit, discount, offer, date, deadline, renewal, balance, result, statistic or tool detail; anything not supplied becomes a bracketed placeholder, never a guess; never promise or guarantee anything; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never include patient names, payment-card or bank details, or anything that could identify a patient. If the brief contains patient-identifying details, payment data or clinical content directed at an individual, output exactly NEEDS_HUMAN and nothing else. Everything you write is a DRAFT for owner approval — label it as such.",
+              "role": "system"
+            },
+            {
+              "content": "=Tool name: {{ $json.tool_name }}\nCategory: {{ $json.category }}\nPeriod (as supplied): {{ $json.period }}\nLanguage: {{ $json.language }}\nSpend mode: {{ $json.spend_mode }}\nSpend line (owner-supplied, copy exactly; empty means placeholder only):\n{{ $json.spend_line }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-spend",
+      "name": "Edit Fields — Format Spend Alert Draft",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.tenant }}"
+            },
+            {
+              "name": "tool_name",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.tool_name }}"
+            },
+            {
+              "name": "category",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.category }}"
+            },
+            {
+              "name": "period",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.period }}"
+            },
+            {
+              "name": "language",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.language }}"
+            },
+            {
+              "name": "spend_mode",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.spend_mode }}"
+            },
+            {
+              "name": "spend_line",
+              "value": "{{ $('Code — Validate + Normalize Spend Brief').item.json.spend_line }}"
+            },
+            {
+              "name": "draft",
+              "value": "{{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "{{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-spend",
+      "name": "Google Sheets — Log Spend Alert Draft",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "{{ $json.tenant }}",
+            "tool_name": "{{ $json.tool_name }}",
+            "category": "{{ $json.category }}",
+            "period": "{{ $json.period }}",
+            "language": "{{ $json.language }}",
+            "spend_mode": "{{ $json.spend_mode }}",
+            "spend_line": "{{ $json.spend_line }}",
+            "draft": "{{ $json.draft }}",
+            "status": "{{ $json.status }}",
+            "created_at": "{{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_SPEND_ID }}",
+        "sheetName": "Spend Watcher Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-spend",
+      "name": "Gmail — Draft Spend Alert for Owner Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT spend alert from the Spend Watcher workflow (role #10) for tool {{ $json.tool_name }} ({{ $json.category }}), period {{ $json.period }}. The owner must review the figures against the tool's own billing page before any decision. Nothing was spent, bought, cancelled, upgraded or downgraded by this workflow, and no amount or limit was invented.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (spend alert, pending owner review): {{ $json.tool_name }} — {{ $json.period }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Spend Alert Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Spend Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Spend Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Spend Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Spend Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Spend Alert for Owner",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Spend Alert for Owner": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Spend Alert Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Spend Alert Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Spend Alert Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Spend Alert Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Spend Alert for Owner Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
