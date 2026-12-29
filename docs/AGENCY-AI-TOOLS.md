@@ -1,7 +1,7 @@
 # AGENCY-AI-TOOLS.md — طبقة أدوات الذكاء الاصطناعي للوكالة
 
 > **International Advertising Agency — Agency OS**
-> آخر تحديث: 2026-12-22 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
+> آخر تحديث: 2026-12-29 (بحث وتحقق مباشر من مستودعات GitHub نفسها — الأرقام أدناه حقيقية، لا أرقام ريلز).
 
 هذه الوثيقة تصف طبقة الأدوات الذكية التي تعمل فوق Agency OS: مهارات (Skills) داخل
 المساعد، وأتمتة n8n، وقواعد الأمان. لا توجد "أداة واحدة جاهزة" تجمع كل شيء —
@@ -112,11 +112,32 @@ Prometheus/Grafana/LangGraph/LlamaIndex/Obsidian/Notion/Linear/Vercel/
 Stripe/Figma/Evidently. مرفوض للوكالة: تدريب النماذج وMLOps وKubernetes.
 
 
+## 7) بحث 2026-12-29 — وكلاء قائمة المالك: Instinct / Manus / Qwen / Claude / Abdo Naser Duet 2
+
+طلب المالك بعد صورة قائمة وكلائه (6 وكلاء؛ Muse هو المساعد الحالي فلا يُبحث
+عنه). عندنا أصلًا: Muse + 15 مهارة وكالة + 23 workflow n8n + فريق 33 وكيلًا.
+الأسعار أدناه منشورة وقُرئت 2026-12-29 من المصادر المذكورة؛ لا حسابات جديدة
+ولا شراء ولا مفاتيح API بلا موافقة مالك بخطة مسماة.
+
+| الأداة | ما هي فعلًا | السعر / المجاني | الربط (API/MCP/مهارات) | الحكم |
+|---|---|---|---|---|
+| **Instinct** | مساعد شخصي بالرسائل والمكالمات من Spear Street Technology (سان فرانسيسكو، مؤسسها باحث سابق في Sierra): يحجز ويشتري ويدير مهام عبر تطبيقاتك، وله تطبيق iPhone/Android. بدعوة فقط. تنبيه: يوجد منتج آخر بنفس الاسم (جناح إبداعي فيديو/صور من $9.99/شهر حسب Capterra) — ليس هذا | مجاني حاليًا بلا خطة مدفوعة معلنة (شروطه المعدلة 2026-11-17: بلا رسوم الآن، وقد تُضاف لاحقًا بإشعار؛ نموذج الربح المرجح عمولة على المشتريات). تدفع فقط ثمن ما يشتريه لك | لا API ولا MCP عام موثّق وُجد؛ منتج مغلق للمستهلك، وواتساب مقيد في أغلب الأسواق منذ 2026-12-14 بقواعد Meta | **مراقبة** — يكرر دور Muse الشخصي، ولا يضيف للوكالة شيئًا لا عندنا؛ لا ربط ولا حساب عمل بلا قرار مالك. مصدر: [aiagentfieldguide.com](https://aiagentfieldguide.com/tools/instinct) |
+| **Manus** | وكيل سحابي مستقل (Manus AI / Butterfly Effect، سنغافورة): من برومبت واحد ينتج بحثًا موثقًا أو عرضًا أو موقعًا أو تطبيقًا سريعًا على كمبيوتر سحابي خاص به. ملفات Manus عندنا في `docs/` أضافها المالك حرفيًا سابقًا — لا ربط حي | مجاني 300 كريدت/يوم (Manus 2.0 Lite)؛ Pro ‏$20/شهر ($17 سنويًا) 4,000 كريدت؛ Max ‏$200/شهر 40,000؛ Team ‏$20/مقعد/شهر. الكريدت يغطي التوكن والكمبيوتر السحابي وبيانات مدفوعة، وتكلفته صعبة التنبؤ | API رسمي v2 (REST + webhooks + مهارات مخصصة) يستهلك نفس رصيد الكريدت؛ توثيق MCP العام يغطي وصل خوادم خارجية إلى Manus لا العكس | **مراقبة/قرار مالك** — مفيد لمهام بحث/عروض متقطعة، لكنه يكرر Muse + مهاراتنا، وشروط المستهلك تسمح باستخدام المحتوى في تحسين الخدمة (خطر على بيانات العملاء/المرضى). أي استخدام: حساب بلا بيانات حساسة وخطة مسماة بموافقة مالك. مصدر: [workstak.co](https://workstak.co/tools/manus) (تحقق 2026-12-26) |
+| **Qwen** | عائلة نماذج Alibaba (Tongyi Qianwen): نماذج مفتوحة الأوزان أغلبها Apache-2.0 على GitHub/Hugging Face + API مدفوع عبر Alibaba Cloud Model Studio + وكيل برمجة مفتوح `qwen-code` ‏(31,651★، Apache-2.0، MCP ومهارات وsubagents) | الأوزان المفتوحة مجانية (تشغيل ذاتي يحتاج عتادًا)؛ API من $0.03/$0.13 لكل مليون توكن (Qwen3.7-Flash) إلى $2.50/$7.50 (Qwen3.7-Max)، والرائد Qwen3.8-Max ‏$2/$6؛ حسابات Model Studio الجديدة 1 مليون توكن مجانًا/نموذج لمدة 90 يومًا (سنغافورة فقط) | API متوافق عمليًا مع أدوات كثيرة، و`qwen-code` يدعم MCP ومهارات ونماذج متعددة؛ مهارات markdown منه مرشح آمن محتمل لاحقًا (مراجعة فردية، بلا سكربتات) — لم يُثبّت شيء | **مراقبة واعدة** — أرخص بديل API لمهام n8n الحجمية بعد الاستضافة، وخيار تشغيل ذاتي مستقبلي لبيانات حساسة؛ يحتاج حساب Alibaba Cloud ومفتاحًا وفوترة = قرار مالك. مصادر: [github.com/QwenLM](https://github.com/QwenLM)، [cloudzero.com](https://www.cloudzero.com/blog/qwen-api-pricing/) |
+| **Claude (كلود)** | عائلة نماذج Anthropic — وهي عائلة النماذج التي يعمل بها مساعدنا أصلًا، ليست أداة منفصلة عندنا. يشمل Claude Code وClaude Duet (وكيل استباقي بكمبيوتر سحابي، خرج من المعاينة 2026-12-10، غير متاح في المنطقة الاقتصادية الأوروبية/بريطانيا/سويسرا بعد). Fable 5.2 بُحث 2026-12-21 (Higgsfield) ومدفوع | Free محدود؛ Pro ‏$20/شهر ($17 سنويًا)؛ Max ‏$100؛ Ultra ‏$200 (الأخيران مع كريدت API شهري بقيمتهما)؛ Team من $20/مقعد سنويًا؛ Duet مشمول في الخطط المدفوعة بلا تكلفة إضافية. API لكل مليون توكن: Haiku 5.5 ‏$0.10/$0.50، Sonnet 5.6 ‏$2/$10، Opus 5.6 ‏$4/$20، Fable 5.2 ‏$8/$40 | API رسمي + MCP (Anthropic صاحبة البروتوكول) + مهارات؛ ربطه بـ n8n ممكن كمزوّد نموذج بديل عن OpenAI | **عندنا عبر Muse** — لا اشتراك منفصل إلا بقرار مالك لسبب محدد (مثل Duet أو API لمهام حجمية)؛ أي مفتاح API وفوترة بقرار مالك. مصدر: [airanklab.com](https://www.airanklab.com/blog/claude-pricing) (تحقق 2026-12-23) |
+| **Abdo Naser Duet 2** | **لا أثر موثوق لمنتج بهذا الاسم** في البحث. الأرجح أنه اسم وكيل Claude Duet مسمّى شخصيًا في قائمة وكلاء المالك (الأيقونة في الصورة تطابق أيقونة كلود، وحالته «لم يصل بعد») — أي نسخة Duet ثانية باسم شخص، لا أداة تُشترى أو تُربط | لا سعر — ليس منتجًا | لا API/MCP — يُدار من حساب Claude/Duet نفسه إن وُجد | **لا إجراء** — إن كان وكيل Duet عند المالك فهو تابع لاشتراك Claude المدفوع أعلاه؛ لا تثبيت ولا حساب. مصدر Duet: [apps.apple.com](https://apps.apple.com/iq/app/claude-duet-by-anthropic/id6803276000?platform=watch) |
+
+الخلاصة: لا شيء يُثبّت أو يُشترى اليوم. القيمة الحقيقية المحتملة اثنتان:
+Qwen كبديل API رخيص/ذاتي التشغيل بعد الاستضافة، وManus لمهام متقطعة بلا
+بيانات حساسة — وكلاهما قرار مالك بخطة مسماة. Instinct يكرر Muse، وClaude
+عندنا أصلًا، وAbdo Naser Duet 2 اسم وكيل لا منتج.
+
+
 ---
 
 # Agency AI Tools Layer (English)
 
-> **International Advertising Agency — Agency OS** · Updated 2026-12-22
+> **International Advertising Agency — Agency OS** · Updated 2026-12-29
 > (verified directly against the GitHub repos; star counts are real).
 
 There is no single ready-made all-in-one tool. The assembly under the agency
@@ -214,3 +235,25 @@ Team $29/mo, Context7 free 1,000 calls/mo then Pro $10/seat. Watch:
 Prometheus/Grafana/LangGraph/LlamaIndex/Obsidian/Notion/Linear/Vercel/
 Stripe/Figma/Evidently. Rejected for the agency: model training, MLOps,
 Kubernetes.
+
+## 7) Research 2026-12-29 — Owner's agent list: Instinct / Manus / Qwen / Claude / Abdo Naser Duet 2
+
+Owner request after a screenshot of his agent list (6 agents; Muse is the
+current assistant, not researched). Already in place: Muse + 15 agency
+skills + 23 n8n workflows + 33-agent roster. Prices below are published and
+were read 2026-12-29 from the cited sources; no new accounts, purchases, or
+API keys without owner approval of a named plan.
+
+| Tool | What it really is | Price / free limits | Integration (API/MCP/skills) | Verdict |
+|---|---|---|---|---|
+| **Instinct** | Personal assistant by text/call from Spear Street Technology (San Francisco; founder ex-Sierra): books, buys, and runs errands across your apps; iPhone/Android apps; invite-only. Note: a different product shares the name (creative video/image suite from $9.99/mo per Capterra) — not this one | Free for now, no paid plan announced (terms revised 2026-11-17: currently without charge, fees may come later with notice; likely revenue is a cut of purchases). You pay only for what it buys you | No documented public API/MCP found; closed consumer product; WhatsApp restricted in most markets since 2026-12-14 under Meta rules | **Watch** — duplicates Muse's personal role, adds nothing the agency lacks; no connection or work account without owner decision. Source: [aiagentfieldguide.com](https://aiagentfieldguide.com/tools/instinct) |
+| **Manus** | Autonomous cloud agent (Manus AI / Butterfly Effect, Singapore): one prompt → cited research, deck, website, or quick app on its own cloud computer. Manus files already sit in `docs/` added verbatim by the owner — no live connection | Free 300 credits/day (Manus 2.0 Lite); Pro $20/mo ($17 yearly) 4,000 credits; Max $200/mo 40,000; Team $20/seat/mo. Credits cover tokens, the cloud computer, and paid data; cost per task is hard to predict | Official v2 REST API + webhooks + custom skills, billed from the same credit balance; public MCP docs cover connecting external servers into Manus, not the reverse | **Watch / owner decision** — handy for occasional research/deck tasks but duplicates Muse + our skills, and consumer terms allow using content to improve the service (risk for client/patient data). Any use: no sensitive data, named plan, owner approval. Source: [workstak.co](https://workstak.co/tools/manus) (checked 2026-12-26) |
+| **Qwen** | Alibaba's model family (Tongyi Qianwen): mostly Apache-2.0 open-weight models on GitHub/Hugging Face + paid API via Alibaba Cloud Model Studio + open coding agent `qwen-code` (31,651★, Apache-2.0, MCP/skills/subagents) | Open weights free (self-hosting needs hardware); API $0.03/$0.13 per 1M tokens (Qwen3.7-Flash) to $2.50/$7.50 (Qwen3.7-Max), flagship Qwen3.8-Max $2/$6; new Model Studio accounts get 1M free tokens/model for 90 days (Singapore only) | API works with common tooling; `qwen-code` supports MCP, skills, multi-model. Its markdown skills are a possible safe-route candidate later (individual review, no scripts) — nothing installed | **Promising watch** — cheapest API alternative for volume n8n tasks after hosting, and a future self-host option for sensitive data; needs an Alibaba Cloud account/key/billing = owner decision. Sources: [github.com/QwenLM](https://github.com/QwenLM), [cloudzero.com](https://www.cloudzero.com/blog/qwen-api-pricing/) |
+| **Claude** | Anthropic's model family — the family our assistant already runs on, not a separate tool here. Includes Claude Code and Claude Duet (proactive agent with cloud computer; left preview 2026-12-10; not yet in EEA/UK/Switzerland). Fable 5.2 was researched 2026-12-21 (Higgsfield) and is paid | Free limited; Pro $20/mo ($17 yearly); Max $100; Ultra $200 (last two include equal monthly API credits); Team from $20/seat yearly; Duet included in paid plans at no extra cost. API per 1M tokens: Haiku 5.5 $0.10/$0.50, Sonnet 5.6 $2/$10, Opus 5.6 $4/$20, Fable 5.2 $8/$40 | Official API + MCP (Anthropic created the protocol) + skills; can serve n8n as an alternative model provider to OpenAI | **Already ours via Muse** — no separate subscription except by owner decision for a specific reason (e.g. Duet or volume API); any API key/billing is an owner decision. Source: [airanklab.com](https://www.airanklab.com/blog/claude-pricing) (checked 2026-12-23) |
+| **Abdo Naser Duet 2** | **No reliable trace of a product by this name.** Most likely a personally named Claude Duet agent in the owner's agent list (icon matches Claude's; status "not arrived yet") — a second Duet instance named after a person, not a tool to buy or connect | No price — not a product | No API/MCP — managed from the Claude/Duet account itself if it exists | **No action** — if it is the owner's Duet agent it rides on the paid Claude subscription above; nothing to install or sign up for. Duet source: [apps.apple.com](https://apps.apple.com/iq/app/claude-duet-by-anthropic/id6803276000?platform=watch) |
+
+Bottom line: nothing to install or buy today. Two real potential values:
+Qwen as a cheap/self-hostable API after hosting, and Manus for occasional
+non-sensitive tasks — both owner decisions with a named plan. Instinct
+duplicates Muse, Claude is already ours, and Abdo Naser Duet 2 is an
+agent's name, not a product.
