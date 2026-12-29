@@ -96,7 +96,7 @@ Workflow 13 ملف منفصل بجانبه، وليس بديلًا عنه (ان�
 |---|---|---|---|---|---|
 | 8 | **Daily Reporter — المراسل اليومي** ✅ (03) | تقرير أداء يومي من بيانات حقيقية في Sheets | يوميًا 09:00 القاهرة | صفوف الليدز → إيميل تقرير | التقرير قراءة فقط؛ لا إجراء تلقائي |
 | 9 | **Invoice Reminder — مذكّر الفواتير** ✅ (19) | يصيغ مسودة تذكير دفع من تفاصيل فاتورة يزوّدها الإنسان ومبلغ يزوّده المالك حرفيًا (أو placeholder) | Webhook داخلي | تفاصيل فاتورة + مبلغ مالك → مسودة تذكير | الإنسان يراجع المبلغ ويرسل بنفسه — لا مبلغ ولا رابط دفع يُخترع أبدًا، ولا إرسال ولا تحصيل تلقائي |
-| 10 | **Spend Watcher — مراقب المصاريف** 📋 (21) | يراقب مصاريف الأدوات والاشتراكات وينبّه عند تجاوز حد | مجدول شهري | كشوفات → تنبيه | لا إلغاء ولا شراء تلقائي |
+| 10 | **Spend Watcher — مراقب المصاريف** ✅ (21) | يصيغ مسودة تنبيه تجاوز مصاريف أدوات/اشتراكات من أرقام يزوّدها الإنسان ومبالغ/حدود يزوّدها المالك حرفيًا (أو placeholder) | Webhook داخلي | أداة + فترة + أرقام مالك → مسودة تنبيه للمالك | المالك يراجع ويتصرف يدويًا — لا مبلغ ولا حد ولا موعد تجديد يُخترع أبدًا، ولا صرف ولا إلغاء/ترقية اشتراك تلقائي |
 
 #### ADMIN — إدارة
 
@@ -322,7 +322,7 @@ GET للتحقق)، والـ Workflow يفرّع داخليًا حسب نوع ا
 | 18 | `18-proposal-writer.json` | SALES | Proposal Writer | ✅ **مبني 2026-12-26** — مسودة عرض (الأسعار من المالك حرفيًا أو placeholder، الإنسان يرسل) |
 | 19 | `19-invoice-reminder.json` | OPS + FINANCE | Invoice Reminder | ✅ **مبني 2026-12-27** — مسودة تذكير دفع (المبالغ من المالك حرفيًا أو placeholder، الإنسان يرسل) |
 | 20 | `20-contract-drafter.json` | ADMIN | Contract Drafter | ✅ **مبني 2026-12-28** — مسودة عقد من قالب بشري (الرسوم من المالك حرفيًا أو placeholder، محامٍ/مالك يراجع قبل التوقيع) |
-| 21 | `21-spend-watcher.json` | OPS + FINANCE | Spend Watcher | تنبيه تجاوز مصاريف |
+| 21 | `21-spend-watcher.json` | OPS + FINANCE | Spend Watcher | ✅ **مبني 2026-12-29** — مسودة تنبيه تجاوز مصاريف (المبالغ/الحدود من المالك حرفيًا أو placeholder، المالك يتصرف يدويًا) |
 | 22 | `22-calendar-keeper.json` | CALENDAR | Calendar Keeper + Focus Blocker | منع تعارض + وقت تركيز |
 | 23 | `23-knowledge-base-sync.json` | KNOWLEDGE | Knowledge Keeper | فهرسة `docs/` وقاعدة VIP |
 | 24 | `24-support-ticket-answerer.json` | KNOWLEDGE | Support Answerer | مسودات من قاعدة المعرفة |
@@ -495,7 +495,7 @@ Same roster as the Arabic tables: MARKETING — Content Planner (11) ✅,
 Post Writer (04) ✅, Video Cutter (15) ✅, Ad Angle Finder (16) ✅;
 SALES — DM Replier (08) ✅, Call Booker (17) ✅, Proposal Writer (18) ✅;
 OPS + FINANCE — Daily Reporter (03) ✅, Invoice Reminder (19) ✅,
-Spend Watcher (21) 📋; ADMIN — Onboarding Sender (06) ✅, Contract
+Spend Watcher (21) ✅; ADMIN — Onboarding Sender (06) ✅, Contract
 Drafter (20) ✅; CALENDAR — Calendar Keeper + Focus Blocker (22) 📋;
 INBOX — Email Sorter (12) ✅, Reply Drafter (12 + 05) ✅, Dr Mona Page
 Assistant (13) ✅, Social Inbox Router (14) ✅; LEAD — Lead Capturer (01 + 02) ✅, Lead Scorer (10) ✅,
@@ -636,7 +636,7 @@ moderator/sales team, see §14), 15 video cutter brief (MARKETING),
 16 ad-angle research (MARKETING) ✅ built 2026-12-24, 17 call booker (SALES) ✅ built 2026-12-25 (draft proposals only),
 18 proposal writer (SALES) ✅ built 2026-12-26 (draft proposals only, owner prices verbatim or placeholder),
 19 invoice reminder (OPS + FINANCE) ✅ built 2026-12-27 (draft reminders only, owner amounts verbatim or placeholder),
-20 contract drafter (ADMIN) ✅ built 2026-12-28 (draft contracts only, human template copied exactly, owner fees verbatim or placeholder, lawyer/owner reviews before signing), 21 spend watcher (OPS + FINANCE),
+20 contract drafter (ADMIN) ✅ built 2026-12-28 (draft contracts only, human template copied exactly, owner fees verbatim or placeholder, lawyer/owner reviews before signing), 21 spend watcher (OPS + FINANCE) ✅ built 2026-12-29 (draft owner alerts only, owner figures verbatim or placeholder, no spend or subscription change),
 22 calendar keeper (CALENDAR), 23 knowledge-base sync (KNOWLEDGE),
 24 support ticket answerer (KNOWLEDGE).
 
