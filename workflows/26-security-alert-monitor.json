@@ -1,0 +1,394 @@
+{
+  "name": "26 — Security Alert Monitor (Agency OS — OPS, role #31)",
+  "nodes": [
+    {
+      "id": "webhook-security-alert-monitor",
+      "name": "Webhook — Security Alert Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "security-alert-monitor",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-security-alert-brief",
+      "name": "Code — Validate + Normalize Security Alert Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a security-alert brief (Agency OS role #31).\n// This workflow ONLY drafts an internal security-alert report from\n// human-supplied alert text. It never signs in to any account, never\n// reads GitHub / Dependabot / login systems directly, never closes or\n// dismisses an alert, never changes permissions, never revokes or\n// rotates any credential, and never concludes that an account is safe\n// or compromised: a human supplies the alert wording verbatim, opens\n// the official console themselves, decides, and acts manually.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical alerts never run here).\n//  - source + asset_name + alert_title + alert_summary +\n//    severity_supplied + observed_at_label are required (no human\n//    alert text = no draft, ever; nothing is invented).\n//  - submitter must attest no_patient_names_confirmed === true,\n//    no_secrets_confirmed === true and\n//    alerts_supplied_by_human_confirmed === true.\n//  - severity_supplied is the human's label, copied exactly; a\n//    'critical' label routes straight to NEEDS_HUMAN, no AI draft,\n//    so a human sees it immediately instead of waiting on a draft.\n//  - any credential value, payment data, link, request to close /\n//    dismiss / revoke / rotate / grant / remove access, and any\n//    price / discount / medical / clinic / patient / cure-promise /\n//    physiotherapy wording anywhere, routes to NEEDS_HUMAN, no AI.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst source = String(body.source || '').trim().toLowerCase();\nconst asset_name = String(body.asset_name || '').trim();\nconst alert_title = String(body.alert_title || '').trim();\nconst alert_summary = String(body.alert_summary || '').trim();\nconst severity_supplied = String(body.severity_supplied || '').trim().toLowerCase();\nconst observed_at_label = String(body.observed_at_label || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical alerts never run in this workflow)');\nif (!['github', 'dependabot', 'login_alert', 'other_human_report'].includes(source)) problems.push('source must be github, dependabot, login_alert or other_human_report');\nif (!asset_name) problems.push('asset_name is required (which agency repo, account or tool the alert is about)');\nif (!alert_title) problems.push('alert_title is required (copied by a human from the official console)');\nif (!alert_summary) problems.push('alert_summary is required (human-supplied wording; this workflow never reads alert systems itself)');\nif (!['critical', 'high', 'medium', 'low', 'unknown'].includes(severity_supplied)) problems.push('severity_supplied must be critical, high, medium, low or unknown (the human label, never invented)');\nif (!observed_at_label) problems.push('observed_at_label is required (a human supplies when it was seen; this workflow never invents dates)');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.no_secrets_confirmed !== true) problems.push('no_secrets_confirmed must be true (no credential values in the brief)');\nif (body.alerts_supplied_by_human_confirmed !== true) problems.push('alerts_supplied_by_human_confirmed must be true (a human copied the alert wording)');\nconst allText = [asset_name, alert_title, alert_summary, observed_at_label, notes].join(' ');\nconst flags = [];\nif (severity_supplied === 'critical') flags.push('critical severity supplied by human (immediate human review, no AI draft)');\nconst credentialRe = /(password\\s*[:=]|passwd\\s*[:=]|api[_ ]?key\\s*[:=]|access[_ ]?token\\s*[:=]|auth[_ ]?token\\s*[:=]|secret\\s*[:=]|bearer\\s+[A-Za-z0-9._-]{8,}|كلمة السر\\s*[:=]|كلمة المرور\\s*[:=])/i;\nconst longValueRe = /\\b[A-Za-z0-9_]{32,}\\b/;\nconst paymentRe = /(card number|iban|bank account|رقم البطاقة|حساب بنكي)/i;\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nconst actionRe = /(close (the |this )?alert|dismiss (the |this )?alert|revoke|rotate (the )?(key|token|credential|password)|grant access|remove access|change (the )?permissions|delete (the )?account|إغلاق التنبيه|اغلاق التنبيه|إلغاء التوكن|منح صلاحية|إزالة صلاحية)/i;\nconst linkRe = /(https?:\\/\\/|www\\.)/i;\nif (credentialRe.test(allText)) flags.push('credential value wording found (never paste credential values; human handles it directly)');\nif (longValueRe.test(allText)) flags.push('long token-shaped value found (possible credential value; human handles it directly)');\nif (paymentRe.test(allText)) flags.push('payment data wording found (human handles it, never this workflow)');\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(allText)) flags.push('price wording found (pricing never runs in this workflow)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nif (actionRe.test(allText)) flags.push('close/dismiss/revoke/rotate/permission-change request found (this workflow never changes accounts; the human decides and acts in the official console)');\nif (linkRe.test(allText)) flags.push('link found (no links in this workflow; the human opens the official console manually)');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, source, asset_name, alert_title, alert_summary,\n  severity_supplied, observed_at_label, language, notes,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-security-alert-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-security-alert-brief",
+      "name": "Gmail — Internal Alert: Invalid Security Alert Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A security-alert brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nAsset: {{ $json.asset_name }}\nAlert title (as supplied): {{ $json.alert_title }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted and no account was opened or changed. Fix the brief and resubmit. Never paste credential values into a brief.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Security alert monitor: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-security-alert",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-security-alert",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Security Alert Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a security-alert brief must be handled by a human directly, now.\nFlags: {{ $json.human_flags }}\nSource (as supplied): {{ $json.source }}\nAsset: {{ $json.asset_name }}\nAlert title (as supplied): {{ $json.alert_title }}\nSeverity (human label): {{ $json.severity_supplied }}\nObserved (as supplied): {{ $json.observed_at_label }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and no account was opened or changed. Open the official console manually (never through a pasted link), verify the alert there, and decide yourself. This workflow never closes alerts, changes permissions, or revokes/rotates credentials.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Security alert monitor: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-security-alert-report",
+      "name": "OpenAI — Draft Security Alert Report",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Security Alert Monitor (Agency OS role #31, OPS) of International Advertising Agency. Produce ONE internal security-alert report DRAFT from ONLY the human-supplied brief. Output in the requested language: (1) a header line: DRAFT — PENDING HUMAN REVIEW, NO ACCOUNT OPENED OR CHANGED; (2) the source, asset, alert title, severity label and observed-at label exactly as supplied; (3) the alert summary quoted exactly as supplied, clearly marked as human-supplied wording, not verified by this workflow; (4) a short generic 'human decides' checklist (for example: open the official console manually without using any pasted link, confirm the alert exists there, check recent sign-ins and who holds access yourself, decide yourself whether to close/dismiss the alert or change permissions or rotate a credential, record your decision) — generic steps only, no account-specific instructions; (5) a one-line internal note: this workflow signed in nowhere, verified nothing, and changed nothing. Hard rules: never invent or alter a severity, date, version, identifier, affected count or cause; every fact you write must come character for character from the brief; never conclude or imply that an account is safe, compromised, fixed or still exposed; never promise or guarantee anything; never ask for or repeat any credential value; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never mention a price, discount or offer.",
+              "role": "system"
+            },
+            {
+              "content": "=Source (as supplied): {{ $json.source }}\nAsset: {{ $json.asset_name }}\nAlert title (as supplied, quote exactly): {{ $json.alert_title }}\nSeverity (human label, quote exactly): {{ $json.severity_supplied }}\nObserved (as supplied, quote exactly): {{ $json.observed_at_label }}\nLanguage: {{ $json.language }}\nAlert summary (human-supplied, quote exactly):\n{{ $json.alert_summary }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-security-alert",
+      "name": "Edit Fields — Format Security Alert Draft",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.tenant }}"
+            },
+            {
+              "name": "source",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.source }}"
+            },
+            {
+              "name": "asset_name",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.asset_name }}"
+            },
+            {
+              "name": "alert_title",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.alert_title }}"
+            },
+            {
+              "name": "alert_summary",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.alert_summary }}"
+            },
+            {
+              "name": "severity_supplied",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.severity_supplied }}"
+            },
+            {
+              "name": "observed_at_label",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.observed_at_label }}"
+            },
+            {
+              "name": "language",
+              "value": "{{ $('Code — Validate + Normalize Security Alert Brief').item.json.language }}"
+            },
+            {
+              "name": "draft",
+              "value": "{{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "{{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-security-alert",
+      "name": "Google Sheets — Log Security Alert Draft",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "{{ $json.tenant }}",
+            "source": "{{ $json.source }}",
+            "asset_name": "{{ $json.asset_name }}",
+            "alert_title": "{{ $json.alert_title }}",
+            "alert_summary": "{{ $json.alert_summary }}",
+            "severity_supplied": "{{ $json.severity_supplied }}",
+            "observed_at_label": "{{ $json.observed_at_label }}",
+            "language": "{{ $json.language }}",
+            "draft": "{{ $json.draft }}",
+            "status": "{{ $json.status }}",
+            "created_at": "{{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_SECURITY_ALERTS_ID }}",
+        "sheetName": "Security Alert Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-security-alert",
+      "name": "Gmail — Draft Security Alert Report for Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT security-alert report from the Security Alert Monitor workflow (role #31) for {{ $json.asset_name }} ({{ $json.source }}, severity {{ $json.severity_supplied }} as supplied). A human must open the official console manually, verify the alert there, and decide and act themselves. This workflow signed in nowhere, verified nothing, closed no alert, changed no permission, and revoked or rotated no credential.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (security alert, pending human review): {{ $json.asset_name }} — {{ $json.alert_title }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Security Alert Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Security Alert Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Security Alert Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Security Alert Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Security Alert Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Security Alert Report",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Security Alert Report": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Security Alert Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Security Alert Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Security Alert Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Security Alert Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Security Alert Report for Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
