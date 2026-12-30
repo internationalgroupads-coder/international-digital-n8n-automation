@@ -1,0 +1,409 @@
+{
+  "name": "22 — Calendar Guard (Agency OS — CALENDAR, role #13)",
+  "nodes": [
+    {
+      "id": "webhook-calendar-guard",
+      "name": "Webhook — Calendar Guard Brief",
+      "position": [
+        240,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {
+          "responseData": "firstEntryJson"
+        },
+        "path": "calendar-guard",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "code-validate-calendar-brief",
+      "name": "Code — Validate + Normalize Calendar Brief",
+      "position": [
+        460,
+        300
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "parameters": {
+        "jsCode": "// Validate + normalize a calendar-guard brief (Agency OS role #13).\n// This workflow ONLY drafts a conflict alert + focus-time proposal from\n// human-supplied schedule text. It never reads or edits a real calendar,\n// never confirms, books, moves or cancels any meeting, never messages\n// clients, and never invents a time, date, timezone or availability: a\n// human supplies the day, the timezone, every busy/proposed block and\n// the focus request verbatim, and the human edits their own calendar.\n// Hard gates enforced here, before any AI call:\n//  - agency tenant only (clinic/medical scheduling never runs here).\n//  - owner_name + timezone + day_label + day_window + busy_blocks +\n//    proposed_blocks are required (no human schedule = no draft, ever).\n//  - every block line must be a human-typed HH:MM-HH:MM range with an\n//    optional label; unparseable lines are a problem, never guessed.\n//  - submitter must attest no_patient_names_confirmed === true and\n//    schedule_supplied_by_human_confirmed === true.\n//  - conflicts and free gaps are computed ONLY from the supplied ranges.\n//  - any request to confirm/book/cancel a meeting, any link, and any\n//    price / discount / medical / clinic / patient / cure-promise /\n//    physiotherapy wording anywhere, routes to NEEDS_HUMAN, no AI draft.\nconst body = $input.first().json.body || $input.first().json || {};\nconst tenant = String(body.tenant || 'agency').trim().toLowerCase();\nconst owner_name = String(body.owner_name || '').trim();\nconst timezone = String(body.timezone || '').trim();\nconst day_label = String(body.day_label || '').trim();\nconst day_window = String(body.day_window || '').trim();\nconst busy_blocks = String(body.busy_blocks || '').trim();\nconst proposed_blocks = String(body.proposed_blocks || '').trim();\nconst focus_request = String(body.focus_request || '').trim();\nconst language = String(body.language || 'en').trim().toLowerCase();\nconst notes = String(body.notes || '').trim();\nconst problems = [];\nif (tenant !== 'agency') problems.push('tenant must be agency (clinic/medical scheduling never runs in this workflow)');\nif (!owner_name) problems.push('owner_name is required (whose agency calendar this draft is about)');\nif (!timezone) problems.push('timezone is required (a human supplies it; this workflow never assumes one)');\nif (!day_label) problems.push('day_label is required (a human supplies the day; this workflow never invents dates)');\nif (!['en', 'ar'].includes(language)) problems.push('language must be en or ar');\nif (body.no_patient_names_confirmed !== true) problems.push('no_patient_names_confirmed must be true (submitter attestation)');\nif (body.schedule_supplied_by_human_confirmed !== true) problems.push('schedule_supplied_by_human_confirmed must be true (a human supplied every time)');\nconst toMin = (s) => { const p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); };\nconst toHHMM = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');\nconst parseRange = (line) => {\n  const m = line.match(/^([01]\\d|2[0-3]):([0-5]\\d)\\s*-\\s*([01]\\d|2[0-3]):([0-5]\\d)\\s*(.*)$/);\n  if (!m) return null;\n  const start = toMin(m[1] + ':' + m[2]);\n  const end = toMin(m[3] + ':' + m[4]);\n  if (end <= start) return null;\n  return { start, end, label: (m[5] || '').trim(), raw: line.trim() };\n};\nconst parseBlocks = (text, field) => {\n  const lines = text.split('\\n').map((l) => l.trim()).filter(Boolean);\n  const blocks = [];\n  for (const line of lines) {\n    const b = parseRange(line);\n    if (!b) problems.push(field + ' line is not a valid HH:MM-HH:MM range: ' + line);\n    else blocks.push(b);\n  }\n  return blocks;\n};\nconst win = parseRange(day_window);\nif (!win) problems.push('day_window must be one HH:MM-HH:MM range supplied by a human');\nif (!busy_blocks) problems.push('busy_blocks is required (human-supplied busy ranges, one per line)');\nif (!proposed_blocks && !focus_request) problems.push('proposed_blocks or focus_request is required (nothing to guard or propose otherwise)');\nconst busy = busy_blocks ? parseBlocks(busy_blocks, 'busy_blocks') : [];\nconst proposed = proposed_blocks ? parseBlocks(proposed_blocks, 'proposed_blocks') : [];\nconst conflicts = [];\nfor (const p of proposed) {\n  for (const b of busy) {\n    if (p.start < b.end && b.start < p.end) {\n      conflicts.push('proposed ' + toHHMM(p.start) + '-' + toHHMM(p.end) + (p.label ? ' (' + p.label + ')' : '') +\n        ' overlaps busy ' + toHHMM(b.start) + '-' + toHHMM(b.end) + (b.label ? ' (' + b.label + ')' : ''));\n    }\n  }\n}\nlet free_gaps = '';\nif (win) {\n  const sorted = busy.filter((b) => b.end > win.start && b.start < win.end)\n    .map((b) => ({ start: Math.max(b.start, win.start), end: Math.min(b.end, win.end) }))\n    .sort((a, b) => a.start - b.start);\n  const gaps = [];\n  let cursor = win.start;\n  for (const b of sorted) {\n    if (b.start > cursor) gaps.push(toHHMM(cursor) + '-' + toHHMM(b.start));\n    cursor = Math.max(cursor, b.end);\n  }\n  if (cursor < win.end) gaps.push(toHHMM(cursor) + '-' + toHHMM(win.end));\n  free_gaps = gaps.length ? gaps.join('; ') : 'none inside the supplied day window';\n}\nconst allText = [owner_name, timezone, day_label, busy_blocks, proposed_blocks, focus_request, notes].join(' ');\nconst flags = [];\nconst medicalRe = /(\\bpatient\\b|\\bclinic\\b|\\bdiagnos|\\btreatment\\b|\\bpain\\b|\\bdoctor\\b|مريض|عيادة|تشخيص|علاج|ألم|دكتور)/i;\nconst priceRe = /(€|\\$|£|\\bEGP\\b|\\bEUR\\b|\\bprice\\b|\\bcost\\b|سعر|جنيه|يورو)/i;\nconst discountRe = /(discount|% off|خصم)/i;\nconst cureRe = /(\\bcure[sd]?\\b|\\bguarantee[sd]?\\b|pain[- ]free forever|يشفي|شفاء تام|مضمون)/i;\nconst physioRe = /(physiotherap|علاج طبيعي)/i;\nconst confirmRe = /(confirm (the |this )?(meeting|appointment|booking|call)|book (it|the meeting|the call)|cancel (the |my )?(meeting|appointment)|reschedule|تأكيد الموعد|اكد الموعد|أكد الموعد|احجز|إلغاء الاجتماع|الغاء الاجتماع)/i;\nconst linkRe = /(https?:\\/\\/|www\\.)/i;\nif (medicalRe.test(allText)) flags.push('medical/clinic wording found (human handles it, never this workflow)');\nif (priceRe.test(allText)) flags.push('price wording found (pricing never runs in this workflow)');\nif (discountRe.test(allText)) flags.push('discount wording found (the owner handles discounts directly)');\nif (cureRe.test(allText)) flags.push('cure/guarantee wording found');\nif (physioRe.test(allText)) flags.push('physiotherapy wording found');\nif (confirmRe.test(allText)) flags.push('confirm/book/cancel/reschedule request found (this workflow never confirms or changes meetings; the human edits their own calendar)');\nif (linkRe.test(allText)) flags.push('link found (no calendar or meeting links in this workflow)');\nreturn [{ json: {\n  valid: problems.length === 0 ? 'yes' : 'no',\n  problems: problems.join('; '),\n  needs_human: flags.length > 0 ? 'yes' : 'no',\n  human_flags: flags.join('; '),\n  tenant, owner_name, timezone, day_label, day_window,\n  busy_blocks, proposed_blocks, focus_request, language, notes,\n  conflicts: conflicts.length ? conflicts.join('; ') : 'none',\n  free_gaps,\n  received_at: new Date().toISOString(),\n} }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "if-valid-calendar-brief",
+      "name": "IF — Valid Brief?",
+      "position": [
+        680,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.valid }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-invalid-calendar-brief",
+      "name": "Gmail — Internal Alert: Invalid Calendar Brief",
+      "position": [
+        900,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=A calendar-guard brief arrived that could not be processed.\nProblems: {{ $json.problems }}\nCalendar owner: {{ $json.owner_name }}\nDay (as supplied): {{ $json.day_label }}\nReceived: {{ $json.received_at }}\n\nNothing was drafted and no calendar was read or changed. Fix the brief and resubmit.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Calendar guard: invalid brief needs a fix"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "if-needs-human-calendar",
+      "name": "IF — Needs Human Review?",
+      "position": [
+        900,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "equal",
+              "value1": "={{ $json.needs_human }}",
+              "value2": "yes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gmail-needs-human-calendar",
+      "name": "Gmail — Internal Alert: NEEDS_HUMAN Calendar Brief",
+      "position": [
+        1120,
+        560
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "=NEEDS_HUMAN: a calendar-guard brief contains wording that must be handled by a human directly.\nFlags: {{ $json.human_flags }}\nCalendar owner: {{ $json.owner_name }}\nDay (as supplied): {{ $json.day_label }}\nReceived: {{ $json.received_at }}\n\nNo AI draft was made and no calendar was read or changed.",
+        "operation": "send",
+        "options": {},
+        "resource": "message",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=Calendar guard: NEEDS_HUMAN brief ({{ $json.human_flags }})"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "openai-draft-calendar-guard",
+      "name": "OpenAI — Draft Conflict Alert + Focus Proposal",
+      "position": [
+        1120,
+        180
+      ],
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "parameters": {
+        "messages": {
+          "values": [
+            {
+              "content": "You are the Calendar Guard (Agency OS role #13, CALENDAR) of International Advertising Agency. Produce ONE internal conflict-alert + focus-time DRAFT from ONLY the human-supplied brief and the computed conflicts/free gaps. Output in the requested language: (1) a header line: DRAFT — PENDING HUMAN REVIEW, NO CALENDAR CHANGED; (2) the calendar owner, day label, timezone and day window exactly as supplied; (3) the computed conflicts exactly as given ('none' means say no conflict was found in the supplied blocks); (4) the computed free gaps inside the supplied day window exactly as given, and if a focus request was supplied, propose placing it only inside one of those free gaps, quoting the gap times exactly; if no gap fits, say so plainly and propose nothing; (5) a short 'human decides' list (for example: move the proposed block yourself, protect the focus gap in your own calendar, tell the team yourself) — generic steps only; (6) a one-line internal note: this workflow read no real calendar and changed nothing. Hard rules: never invent or shift a time, date, timezone, duration, attendee or availability; every time you write must come character for character from the brief or the computed conflicts/free gaps; never confirm, book, cancel or reschedule any meeting; never promise or guarantee anything; never mention physiotherapy; never give medical advice or discuss any clinic, patient, diagnosis or treatment; never mention a price, discount or offer.",
+              "role": "system"
+            },
+            {
+              "content": "=Calendar owner: {{ $json.owner_name }}\nDay (as supplied): {{ $json.day_label }}\nTimezone (as supplied): {{ $json.timezone }}\nDay window (as supplied): {{ $json.day_window }}\nLanguage: {{ $json.language }}\nBusy blocks (human-supplied, quote exactly):\n{{ $json.busy_blocks }}\nProposed blocks (human-supplied, quote exactly):\n{{ $json.proposed_blocks }}\nFocus request (human-supplied): {{ $json.focus_request }}\nComputed conflicts (from supplied ranges only): {{ $json.conflicts }}\nComputed free gaps inside the day window: {{ $json.free_gaps }}\nNotes:\n{{ $json.notes }}",
+              "role": "user"
+            }
+          ]
+        },
+        "modelId": {
+          "mode": "id",
+          "value": "={{ $env.OPENAI_MODEL }}"
+        },
+        "operation": "message",
+        "options": {},
+        "resource": "text"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "OpenAI (connect in n8n UI — key in $OPENAI_API_KEY)"
+        }
+      }
+    },
+    {
+      "id": "edit-fields-format-calendar",
+      "name": "Edit Fields — Format Calendar Guard Draft",
+      "position": [
+        1340,
+        300
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "parameters": {
+        "options": {},
+        "values": {
+          "string": [
+            {
+              "name": "tenant",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.tenant }}"
+            },
+            {
+              "name": "owner_name",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.owner_name }}"
+            },
+            {
+              "name": "timezone",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.timezone }}"
+            },
+            {
+              "name": "day_label",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.day_label }}"
+            },
+            {
+              "name": "day_window",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.day_window }}"
+            },
+            {
+              "name": "busy_blocks",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.busy_blocks }}"
+            },
+            {
+              "name": "proposed_blocks",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.proposed_blocks }}"
+            },
+            {
+              "name": "focus_request",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.focus_request }}"
+            },
+            {
+              "name": "conflicts",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.conflicts }}"
+            },
+            {
+              "name": "free_gaps",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.free_gaps }}"
+            },
+            {
+              "name": "language",
+              "value": "{{ $('Code — Validate + Normalize Calendar Brief').item.json.language }}"
+            },
+            {
+              "name": "draft",
+              "value": "{{ $json.output || $json.text || $json.message?.content || $json.choices?.[0]?.message?.content || '' }}"
+            },
+            {
+              "name": "status",
+              "value": "PENDING APPROVAL"
+            },
+            {
+              "name": "created_at",
+              "value": "{{ $now.toISO() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sheets-log-calendar",
+      "name": "Google Sheets — Log Calendar Guard Draft",
+      "position": [
+        1560,
+        300
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tenant": "{{ $json.tenant }}",
+            "owner_name": "{{ $json.owner_name }}",
+            "timezone": "{{ $json.timezone }}",
+            "day_label": "{{ $json.day_label }}",
+            "day_window": "{{ $json.day_window }}",
+            "busy_blocks": "{{ $json.busy_blocks }}",
+            "proposed_blocks": "{{ $json.proposed_blocks }}",
+            "focus_request": "{{ $json.focus_request }}",
+            "conflicts": "{{ $json.conflicts }}",
+            "free_gaps": "{{ $json.free_gaps }}",
+            "language": "{{ $json.language }}",
+            "draft": "{{ $json.draft }}",
+            "status": "{{ $json.status }}",
+            "created_at": "{{ $json.created_at }}"
+          }
+        },
+        "operation": "append",
+        "options": {},
+        "sheetId": "={{ $env.GOOGLE_SHEET_CALENDAR_ID }}",
+        "sheetName": "Calendar Guard Log"
+      },
+      "credentials": {
+        "googleApi": {
+          "id": null,
+          "name": "Google Sheets — International Digital (service account, connect in n8n UI)"
+        }
+      }
+    },
+    {
+      "id": "gmail-draft-calendar",
+      "name": "Gmail — Draft Calendar Guard Alert for Review (Never Auto-Sent)",
+      "position": [
+        1780,
+        300
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "parameters": {
+        "emailType": "text",
+        "message": "{{ $json.draft }}\n\n—\nDRAFT conflict alert + focus proposal from the Calendar Guard workflow (role #13) for {{ $json.owner_name }}, day {{ $json.day_label }} ({{ $json.timezone }}). A human must review it and edit their own calendar themselves. No real calendar was read, and nothing was confirmed, booked, moved or cancelled by this workflow, and no time was invented.",
+        "operation": "create",
+        "options": {},
+        "resource": "draft",
+        "sendTo": "={{ $env.TEAM_ALERT_EMAIL }}",
+        "subject": "=DRAFT (calendar guard, pending human review): {{ $json.owner_name }} — {{ $json.day_label }}"
+      },
+      "continueOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail — International Digital (connect in n8n UI)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook — Calendar Guard Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Code — Validate + Normalize Calendar Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Code — Validate + Normalize Calendar Brief": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Valid Brief?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Valid Brief?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Needs Human Review?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: Invalid Calendar Brief",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Needs Human Review?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Internal Alert: NEEDS_HUMAN Calendar Brief",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "OpenAI — Draft Conflict Alert + Focus Proposal",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "OpenAI — Draft Conflict Alert + Focus Proposal": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Edit Fields — Format Calendar Guard Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edit Fields — Format Calendar Guard Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Google Sheets — Log Calendar Guard Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Calendar Guard Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Gmail — Draft Calendar Guard Alert for Review (Never Auto-Sent)",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

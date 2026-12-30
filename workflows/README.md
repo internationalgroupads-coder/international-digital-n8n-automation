@@ -164,6 +164,15 @@
 **الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_SPEND_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Spend Watcher Log` (tenant, tool_name, category, period, language, spend_mode, spend_line, draft, status, created_at).
 **الاختبار:** POST تجريبي `{"tenant":"agency","tool_name":"…","category":"subscription","period":"…","spend_mode":"to_be_confirmed_by_owner","language":"ar","no_patient_names_confirmed":true,"no_payment_data_confirmed":true,"figures_supplied_by_human_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا صرف ولا تعديل اشتراك، ولا رقم مبلغ في المسودة). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-29 (صالح بأرقام مالك/صالح بـ placeholder/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
 
+## 22 — Calendar Guard (Agency OS — CALENDAR, role #13)
+
+**الملف:** `22-calendar-guard.json`
+**الـ Trigger:** Webhook داخلي `POST /webhook/calendar-guard` (Header Auth).
+**العقد (10):** Webhook → Code (تحقق وتطبيع + حساب تعارضات وفجوات حرة من نطاقات بشرية فقط + فحص كلمات محظورة) → IF (بريف صالح؟ — غير الصالح = تنبيه داخلي فقط) → IF (يحتاج مراجعة بشرية؟ — طلب تأكيد/حجز/إلغاء/نقل اجتماع أو رابط أو سعر/خصم/طبي/عيادة/وعد علاج/علاج طبيعي = تنبيه `NEEDS_HUMAN` بلا مسودة AI) → OpenAI (مسودة تنبيه تعارض + مقترح وقت تركيز داخل فجوة حرة محسوبة فقط) → Edit Fields → Google Sheets (تبويب `Calendar Guard Log`، حالة PENDING APPROVAL) → Gmail **مسودة** لمراجعة الإنسان.
+**⚠️ بوابة بشرية:** الـ Workflow يصيغ مسودة تنبيه فقط — لا يقرأ ولا يعدّل أي تقويم حقيقي، ولا يؤكد ولا يحجز ولا ينقل ولا يلغي أي اجتماع، ولا يرسل لعملاء؛ الإنسان يراجع المسودة ويعدّل تقويمه بنفسه. كل وقت من مدخلات بشرية حرفيًا (`busy_blocks` و`proposed_blocks` نطاقات `HH:MM-HH:MM` سطرًا سطرًا، و`day_window` و`timezone` و`day_label` يزوّدها الإنسان) ولا وقت ولا تاريخ ولا منطقة زمنية تُخترع، والتعارضات والفجوات الحرة محسوبة من النطاقات المزوّدة فقط. وكالة فقط — جدولة العيادة/الطبية تروح `NEEDS_HUMAN`. إقرارا المُرسل شرط أساسي: عدم وجود أسماء مرضى (`no_patient_names_confirmed`) وجدول بشري (`schedule_supplied_by_human_confirmed`).
+**الإعداد:** Credentials: OpenAI + Google Sheets + Gmail + Header Auth للـ Webhook. ENV: `OPENAI_MODEL` ،`GOOGLE_SHEET_CALENDAR_ID` ،`TEAM_ALERT_EMAIL`. أنشئ تبويب `Calendar Guard Log` (tenant, owner_name, timezone, day_label, day_window, busy_blocks, proposed_blocks, focus_request, conflicts, free_gaps, language, draft, status, created_at).
+**الاختبار:** POST تجريبي `{"tenant":"agency","owner_name":"…","timezone":"Africa/Cairo","day_label":"…","day_window":"09:00-17:00","busy_blocks":"09:00-10:00 standup","proposed_blocks":"09:30-10:30 client call","focus_request":"2 hours deep work","language":"ar","no_patient_names_confirmed":true,"schedule_supplied_by_human_confirmed":true}` وتأكد من صف PENDING APPROVAL ومسودة Gmail (لا تقويم قُرئ أو عُدّل، ولا موعد تأكد). الحالة: مُتحقق ثابتًا وتجريبيًا ببيانات عينة 2026-12-29 (تعارض/بلا تعارض/غير صالح/`NEEDS_HUMAN`)؛ لم يُستورد على n8n حي بعد.
+
 ## 25 — Secretary Assistant (Agency OS — ADMIN, role #33)
 
 **الملف:** `25-secretary-assistant.json` (الترقيم 25 لأن 15–24 محجوزة لطابور المرحلة 2؛ 15 = قاطع الفيديو)
